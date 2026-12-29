@@ -19,6 +19,16 @@ test('a ready look paints the letters and what is behind them, and nothing else'
   assert.equal(readyLookOf(textVars(withLine(withLine(words, { ...READY_LOOKS[0]!.vars }), { ...NO_LOOK }))), '');
 });
 
+test('the TVC typography looks are registered and keep the same paint-only contract', () => {
+  const ids = ['cinema-white', 'champagne', 'tech-cyan', 'campaign-red', 'editorial-ivory'];
+  for (const id of ids) {
+    const look = READY_LOOKS.find((one) => one.id === id);
+    assert.ok(look, `missing ready look: ${id}`);
+    assert.deepEqual(Object.keys(look.vars).sort(), [...PAINT_VARS].sort());
+    assert.equal(readyLookOf(look.vars), id);
+  }
+});
+
 test('the fields read a ready look, and a change of one of them keeps the rest of it', () => {
   const look = (id: string) => READY_LOOKS.find((one) => one.id === id)!.vars;
   assert.deepEqual(gradientOf(look('gold')['--fill'])!.stops.map((s) => s.at), [0, 50, 100]);
