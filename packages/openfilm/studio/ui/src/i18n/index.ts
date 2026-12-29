@@ -82,7 +82,9 @@ function savedChoice(): LanguageChoice {
 function current(): Language {
   const choice = savedChoice();
   if (choice !== 'system') return choice;
-  return typeof navigator === 'undefined' ? 'en' : languageFor(navigator.languages?.length ? navigator.languages : [navigator.language]);
+  // This fork is tailored for Chinese-speaking creators: use Simplified Chinese on first launch,
+  // while keeping the language picker free to choose English, Japanese, Korean, or system language.
+  return 'zh-CN';
 }
 
 /** The words plugins brought (addPluginWords), by language: `{ plugin: { <id>: … } }`. */
