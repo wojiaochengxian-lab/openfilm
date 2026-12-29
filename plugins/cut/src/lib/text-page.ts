@@ -8,6 +8,13 @@ import { pageUrl, TEXT_COMPONENT } from 'openfilm/studio';
 import { filmApi } from '@openfilm/film/page';
 
 const asked = new Map<string, Promise<boolean>>();
+const previousTextPage = 'e14125f8ad51ca6d20858768fcbb444983ac761bba2b0f0c5075e4f27a8ddb24';
+async function isPreviousTextPage(text: string): Promise<boolean> {
+  if (!globalThis.crypto?.subtle) return false;
+  const bytes = new TextEncoder().encode(text.replace(/\r\n/g, '\n').trimEnd() + '\n');
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return [...digest].map((n) => n.toString(16).padStart(2, '0')).join('') === previousTextPage;
+}
 
 /** Whether the page at `src` of a project draws words on an arc, once it is brought up to date. */
 export function textPageDrawsArcs(projectId: string, src: string): Promise<boolean> {
@@ -17,7 +24,8 @@ export function textPageDrawsArcs(projectId: string, src: string): Promise<boole
   if (known) return known;
   const answer = (async () => {
     const page = await filmApi.readPage(projectId, path);
-    if (/--arc\s*:/.test(page.text)) return true;
+    const arcs = /--arc\s*:/.test(page.text);
+    if (arcs && !await isPreviousTextPage(page.text)) return true;
     /* only the component's own page: a page of someone's making under its name stays as it is */
     if (!/--in-time\s*:/.test(page.text) || !/--box-radius\s*:/.test(page.text)) return false;
     const res = await fetch(pageUrl({ id: TEXT_COMPONENT, src: 'text.html' }));

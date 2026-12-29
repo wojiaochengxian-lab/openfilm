@@ -26,6 +26,7 @@ import { InspectorWorkspaceContext } from './InspectorWorkspace';
 import { CAPTION_MOTION_PARTS, MOTION_PARTS, MotionSwitch, useMotionPart } from './MotionSwitch';
 import { FontScopeContext } from '../lib/use-fonts';
 import { wordArt } from '../lib/word-art';
+import { READY_TEXT_MOTIONS } from '../lib/ready-text-motions';
 import { CaseField, common, FillField, hasCase, LayoutFields, LooksGrid, PartsFields, type ReadyLookTile, type Vars, type WordsModel } from './WordsLook';
 import type { PropsHost } from './PropertiesSection';
 
@@ -189,7 +190,11 @@ export function TextInspector({ texts, commit, motion = true, captions }: {
   /* one of its ways to move: how long it takes (a loop: one round of it), and the library's motions for it */
   const motionFields = (slot: MotionSlot) => {
     const [nameKey, timeKey] = MOTION_VARS[slot];
-    const items = motions(slot).filter((item) => item.vars?.[nameKey] !== 'none');
+    const items = [
+      ...READY_TEXT_MOTIONS.filter((item) => item.slot === slot),
+      ...motions(slot).filter((item) => item.vars?.[nameKey] !== 'none' &&
+        !READY_TEXT_MOTIONS.some((ready) => ready.slot === slot && ready.vars?.[nameKey] === item.vars?.[nameKey])),
+    ];
     const on = common(all, (v) => v[nameKey]!);
     const time = common(all, (v) => num(v[timeKey]) ?? 0.5);
     const timed = (n: number): Make => (overrides) => withVars(overrides, { [timeKey]: `${n}s` });

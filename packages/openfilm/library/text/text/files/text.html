@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Text</title>
+<meta name="typestudio-text-motion" content="1">
 <!-- the fonts a person added to the project for its lines of words (Studio's font menu) -->
 <link rel="stylesheet" href="fonts/own.css">
 <style>
@@ -87,12 +88,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
   text-shadow: var(--shadow);
   filter: var(--glow);
   animation:
-    var(--in) var(--in-time) cubic-bezier(.2, .8, .2, 1) both,
+    var(--line-in, var(--in)) var(--in-time) cubic-bezier(.2, .8, .2, 1) both,
     var(--loop) var(--loop-time) ease-in-out var(--in-time) infinite,
     var(--out) var(--out-time) cubic-bezier(.6, 0, .8, .2) calc(var(--clip-length) - var(--out-time)) forwards;
 }
 /* a letter by itself (the script's: words on an arc, a fill among letters of a look of their own) */
 .c { display: inline-block; position: relative; white-space: pre; text-decoration: inherit; }
+/* TypeStudio: a true grapheme-by-grapheme entrance. Independent translate/scale keep arc and italic transforms intact. */
+.t[data-letter-in] { --line-in: none; }
+.t[data-letter-in] .c {
+  animation: var(--in) calc(var(--in-time) * .58) cubic-bezier(.22,.68,.24,1) calc(var(--in-time) * .42 * var(--letter-progress, 0)) both;
+}
 /* a letter's part of the fill the whole line has */
 .c[data-fill], .c[data-over] { padding: var(--grown); margin: calc(-1 * var(--grown)); }
 .c[data-fill], .c[data-over]::before { background: var(--fill) var(--fill-at) / var(--fill-size); -webkit-background-clip: text; background-clip: text; }
@@ -121,6 +127,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
 @keyframes spin-in { from { opacity: 0; transform: rotate(-6deg) scale(0.6); } }
 @keyframes flip-in { from { opacity: 0; transform: perspective(600px) rotateX(90deg); } }
 @keyframes bounce-in { 0% { opacity: 0; transform: translateY(-0.2em); } 55% { opacity: 1; transform: translateY(0.06em); } 75% { transform: translateY(-0.03em); } 100% { transform: translateY(0); } }
+
+/* TypeStudio original motion presets */
+@keyframes ts-letter-rise { from { opacity: 0; translate: 0 .18em; } to { opacity: 1; translate: 0 0; } }
+@keyframes ts-letter-pop { 0% { opacity: 0; scale: .55; translate: 0 .10em; } 70% { opacity: 1; scale: 1.06; translate: 0 0; } 100% { opacity: 1; scale: 1; translate: 0 0; } }
+@keyframes ts-iris-in { from { opacity: 0; clip-path: ellipse(0% 50% at 50% 50%); } to { opacity: 1; clip-path: ellipse(150% 150% at 50% 50%); } }
+@keyframes ts-elastic-in { 0% { opacity: 0; transform: scale(.72) translateY(.07em); } 62% { opacity: 1; transform: scale(1.045); } 82% { transform: scale(.985); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes ts-glitch-loop { 0%, 42%, 58%, 100% { transform: none; } 45% { transform: translateX(-.045em) skewX(-4deg); } 49% { transform: translateX(.04em) skewX(3deg); } 54% { transform: translateX(-.015em); } }
+@keyframes ts-sway-loop { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-.045em) rotate(-1.7deg); } 75% { transform: translateY(-.045em) rotate(1.7deg); } }
+@keyframes ts-mask-out { from { opacity: 1; clip-path: ellipse(150% 150% at 50% 50%); } to { opacity: 0; clip-path: ellipse(0% 50% at 50% 50%); } }
 
 /* while it shows */
 @keyframes float { 50% { transform: translateY(-0.12em); } }
@@ -238,6 +253,9 @@ const look = () => {
   const css = getComputedStyle(words), root = getComputedStyle(document.documentElement), align = getComputedStyle(box).textAlign;
   const columns = css.writingMode === 'horizontal-tb' ? undefined : align;
   if (stage.dataset.columns !== columns) { if (columns) stage.dataset.columns = columns; else delete stage.dataset.columns; }
+  const entrance = root.getPropertyValue('--in').trim();
+  const letterIn = !typed && (entrance === 'ts-letter-rise' || entrance === 'ts-letter-pop') ? entrance : '';
+  if (letterIn) words.dataset.letterIn = letterIn; else delete words.dataset.letterIn;
   const arc = typed || columns ? 0 : Math.max(-100, Math.min(100, parseFloat(root.getPropertyValue('--arc')) || 0));
   const fill = root.getPropertyValue('--fill').trim();
   const filled = fill !== '' && fill !== 'none';
@@ -257,7 +275,7 @@ const look = () => {
   for (const [name, value] of Object.entries(edges)) if (stage.style.getPropertyValue(name) !== value) stage.style.setProperty(name, value);
   const said = [...words.childNodes].map((n) => (n.localName === 'br' ? '\n' : n.textContent)).join('');
   const slant = leaning.some((el) => { const own = getComputedStyle(el); return [...el.textContent].some((letter) => staysUpright(letter, own)); });
-  const apart = !typed && (arc !== 0 || slant || (over && [...words.children].some((el) => el.localName !== 'br' && el.className !== 'c')));
+  const apart = !typed && (Boolean(letterIn) || arc !== 0 || slant || (over && [...words.children].some((el) => el.localName !== 'br' && el.className !== 'c')));
   const copy = over && !apart ? said : undefined;
   if (words.dataset.over !== copy) { if (copy === undefined) delete words.dataset.over; else words.dataset.over = copy; }
   if (apart !== ('apart' in words.dataset)) { if (apart) words.dataset.apart = ''; else delete words.dataset.apart; }
@@ -266,14 +284,15 @@ const look = () => {
   const reach = Math.max(0, ...cast(css.textShadow), Math.hypot(...cast(css.filter))) + parseFloat(css.webkitTextStrokeWidth) / 2
     - Math.min(...['paddingTop', 'paddingLeft'].map((side) => parseFloat(getComputedStyle(box)[side]) || 0));
   stage.style.setProperty('--room', String(Math.round(Math.min(1.5, Math.max(0.23, reach / (parseFloat(css.fontSize) || 1))) * 100) / 100));
-  const next = apart ? JSON.stringify([said, arc, slant, fill, over, tight, loose, lean, fonts, align, css.fontFamily, css.fontSize, css.fontWeight, css.fontStyle, css.letterSpacing, css.lineHeight, css.textTransform, css.textDecorationLine]) : '';
+  const next = apart ? JSON.stringify([said, letterIn, arc, slant, fill, over, tight, loose, lean, fonts, align, css.fontFamily, css.fontSize, css.fontWeight, css.fontStyle, css.letterSpacing, css.lineHeight, css.textTransform, css.textDecorationLine]) : '';
   if (next === drawn && Boolean(words.querySelector('.c')) === apart) return;
   whole();
   drawn = '';
   if (!apart) return;
   /* a line stays whole where it can: its letters as close as they were, one line under them all */
-  const lines = letters(css, !arc && !columns && css.whiteSpace === 'pre' && css.textTransform !== 'capitalize'), all = lines.flat();
+  const lines = letters(css, !letterIn && !arc && !columns && css.whiteSpace === 'pre' && css.textTransform !== 'capitalize'), all = lines.flat();
   if (!all.length) return;
+  if (letterIn) all.forEach(({ el }, i) => el.style.setProperty('--letter-progress', String(i / Math.max(1, all.length - 1))));
   const grown = Math.max(tight, lean);
   /* as far as the browser slants others; letters lying on their side in a column lean along it */
   for (const c of all) if (c.slant) c.el.style.transform = columns && /[\p{Script=Latin}\p{Nd}]/u.test(c.el.textContent) ? 'skewY(14deg)' : 'skewX(-14deg)';

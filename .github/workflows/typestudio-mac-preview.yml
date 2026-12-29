@@ -28,7 +28,7 @@ jobs:
         run: test "$(uname -m)" = arm64
       - run: pnpm install --frozen-lockfile
       - name: Verify typography
-        run: node --experimental-strip-types --test plugins/film/src/lib/ready-looks.test.ts
+        run: node --experimental-strip-types --test plugins/film/src/lib/ready-looks.test.ts plugins/cut/src/lib/ready-text-motions.test.ts plugins/film/src/lib/text-look.test.ts
       - name: Package isolated Mac desktop preview
         working-directory: apps/desktop
         run: npm run release -- --preview --unsigned --arch=arm64
