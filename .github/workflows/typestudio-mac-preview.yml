@@ -27,8 +27,10 @@ jobs:
       - name: Confirm Apple Silicon runner
         run: test "$(uname -m)" = arm64
       - run: pnpm install --frozen-lockfile
-      - name: Verify typography
-        run: node --experimental-strip-types --test plugins/film/src/lib/ready-looks.test.ts plugins/cut/src/lib/ready-text-motions.test.ts plugins/film/src/lib/text-look.test.ts
+      - name: Verify typography and smart rough cut
+        run: node --experimental-strip-types --test plugins/film/src/lib/ready-looks.test.ts plugins/cut/src/lib/ready-text-motions.test.ts plugins/film/src/lib/text-look.test.ts plugins/cut/src/lib/pause-trim.test.ts
+      - name: Type-check the editor plugins
+        run: node packages/openfilm/node_modules/typescript/bin/tsc -p plugins
       - name: Package isolated Mac desktop preview
         working-directory: apps/desktop
         run: npm run release -- --preview --unsigned --arch=arm64

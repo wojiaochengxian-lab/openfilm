@@ -1069,6 +1069,17 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
      timeline's 字幕), or a file of the media */
   const [inspectorContent, setInspectorContent] = React.useState<'selection' | 'captions' | 'make-captions' | WorkspaceResource>('selection');
   const subs = useFilmSubtitles(projectId);
+  /* Automatic rough cuts also protect recognized speech and captions on other tracks.
+     A locked track would not ripple with the rest, so refuse the automatic action until it is unlocked. */
+  const pauseProtectedCues = React.useMemo(() => [
+    ...captionSrcs.flatMap(src => (cuesOf(src)?.cues ?? []).map(c => ({ start: c.start, end: c.end }))),
+    ...(subs.captions?.cues ?? []).map(c => ({ start: c.startMs / 1000, end: (c.startMs + c.durMs) / 1000 })),
+  ], [captionSrcs, cuesOf, subs.captions]);
+  const pauseTrimContext = React.useMemo(() => ({
+    protectedCues: pauseProtectedCues,
+    blocked: timelineTracks.some(tr => tr.locked && tr.blocks.length) ? 'locked' as const :
+      captionSrcs.some(src => !cuesOf(src)) ? 'loading' as const : null,
+  }), [pauseProtectedCues, timelineTracks, captionSrcs, cuesOf]);
   /** Cues of a caption track picked (on its row, or on the picture): their look and words in the inspector. */
   const showCaptionLook = React.useCallback(() => {
     setSelectedKeys((keys) => keys.filter((k) => isCueClip(k)));
@@ -6386,7 +6397,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
                     <CaptionsMaker actions={libraryCaptions} width={inspectorShownWidth} onClose={closeInspector} />
                   ) : inspectorContent === 'captions' ? (
                     <CaptionInspector projectId={projectId} width={inspectorShownWidth} onClose={closeInspector} timeMs={timeMs} onSeek={seek} onTranslated={addTranslation}
-                      onCut={cutRanges} onAdd={addCaption} onPreview={previewCaptions} onShowMotion={showMotion} />
+                      onCut={cutRanges} pauseTrimContext={pauseTrimContext} onAdd={addCaption} onPreview={previewCaptions} onShowMotion={showMotion} />
                   ) : (
                     <AddedTabs.Provider value={addedTabs}>
                     <AddedToSections.Provider value={addedRows}>
