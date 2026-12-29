@@ -1,10 +1,13 @@
 import React from 'react';
 import { Copy, ScanLine } from 'lucide-react';
-import { useT } from 'openfilm/studio/react';
+import { useLanguage, useT } from 'openfilm/studio/react';
+import { appHost as studioHost } from 'openfilm/studio';
+import { highlightBrief } from '../lib/ai-highlight-brief';
 import { cuePlain, type Vtt } from '@openfilm/film/page';
 import { highlightCandidates, type HighlightLength, type HighlightCandidate } from '../lib/highlight-candidates';
 import { Note, fieldStyles } from './inspector-fields';
 import { chooseMontage, MONTAGE_BUDGETS, planHighlightMontage } from '../lib/highlight-montage';
+import { MONTAGE_TITLE_STYLES, type MontageTitleStyle } from '../lib/montage-titles';
 
 const stamp = (ms: number) => {
   const sec = Math.floor(ms / 1000);
@@ -12,10 +15,11 @@ const stamp = (ms: number) => {
 };
 export function HighlightPicker({ vtt, totalMs, onSeek, onMark, onMontage, onDone }: {
   vtt: Vtt; totalMs: number; onSeek: (ms: number) => void;
-  onMontage: ((candidates: readonly HighlightCandidate[]) => Promise<string | null>) | null;
+  onMontage: ((candidates: readonly HighlightCandidate[],titleStyle:MontageTitleStyle) => Promise<string | null>) | null;
   onMark: (range: { startMs: number; endMs: number }) => boolean; onDone: () => void;
 }) {
   const t = useT();
+  const language = useLanguage();
   const label = (id: string) => t(`plugin.cut.captionTrack.highlight_${id}`);
   const [target, setTarget] = React.useState<HighlightLength>(20);
   const [keyword, setKeyword] = React.useState('');
@@ -24,6 +28,7 @@ export function HighlightPicker({ vtt, totalMs, onSeek, onMark, onMontage, onDon
   const candidates = React.useMemo(() => highlightCandidates(vtt.cues.map(c => ({start:c.start,end:c.end,text:cuePlain(c.text)})),target,query),[vtt,target,query]);
   const montageLabel = (id: string) => t(`plugin.cut.captionTrack.montage_${id}`);
   const [budget, setBudget] = React.useState<number>(60);
+  const [titleStyle,setTitleStyle] = React.useState<MontageTitleStyle>('none');
   const [choice, setChoice] = React.useState<{key:string; ids:Set<string>} | null>(null);
   const [busy, setBusy] = React.useState(false);
   const running = React.useRef(false);
@@ -42,9 +47,13 @@ export function HighlightPicker({ vtt, totalMs, onSeek, onMark, onMontage, onDon
   const create = async () => {
     if(running.current || !plan || !onMontage) return;
     running.current=true;setBusy(true);setProblem(null);
-    try { const why = await onMontage(chosen); if(why) setProblem(why); else onDone(); }
+    try { const why = await onMontage(chosen,titleStyle); if(why) setProblem(why); else onDone(); }
     catch { setProblem(montageLabel('failed')); }
     finally { running.current=false;setBusy(false); }
+  };
+  const ask = () => {
+    const brief = highlightBrief(chosen.length ? chosen : candidates,language);
+    if(brief && studioHost?.ask) studioHost.ask({text:brief,refs:[]});
   };
   const copy = async (c: HighlightCandidate) => {
     try { await navigator.clipboard.writeText(c.title); setStatus({id:c.id,kind:'copied'}); }
@@ -78,6 +87,10 @@ export function HighlightPicker({ vtt, totalMs, onSeek, onMark, onMontage, onDon
         </label>
         <div className="flex items-center justify-between gap-2"><button type="button" disabled={busy} className={fieldStyles.link} onClick={()=>{setChoice({key:choiceKey,ids:new Set(auto)});setProblem(null);}}>{montageLabel('auto')}</button>
           <span className="text-[11px] tabular-nums text-[var(--text-muted)]">{montageLabel('estimate').replace('{n}',String(chosen.length)).replace('{s}',((plan?.durationMs??0)/1000).toFixed(1))}</span></div>
+        <label className="flex items-center gap-2 text-[12px] text-[var(--text)]"><span>{montageLabel('titleStyle')}</span>
+          <select value={titleStyle} disabled={busy} onChange={e=>setTitleStyle(e.target.value as MontageTitleStyle)} className="min-w-0 flex-1 rounded border border-[var(--border)] bg-[var(--bg-field)] px-2 py-1">
+            {MONTAGE_TITLE_STYLES.map(s=><option key={s} value={s}>{montageLabel('title_'+s)}</option>)}
+          </select></label>
         <Note>{montageLabel('hint')}</Note>
       </div> : null}
       {candidates.length ? <div className="flex max-h-[420px] flex-col gap-2 overflow-y-auto">
@@ -106,6 +119,10 @@ export function HighlightPicker({ vtt, totalMs, onSeek, onMark, onMontage, onDon
           {montageLabel(busy?'creating':'create')}
         </button>
         <Note>{montageLabel('linked')}</Note>
+      </> : null}
+      {candidates.length && studioHost?.ask ? <>
+        <button type="button" disabled={busy} onClick={ask} className="rounded-[6px] border border-[var(--border)] py-1.5 text-[12px] font-medium text-[var(--text)] hover:bg-[var(--bg-hover)]">{label('aiAsk')}</button>
+        <Note>{label('aiNote')}</Note>
       </> : null}
       <Note>{label('safety')}</Note>
     </div>

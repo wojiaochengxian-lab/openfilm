@@ -6405,9 +6405,9 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
                   ) : inspectorContent === 'captions' ? (
                     <CaptionInspector projectId={projectId} width={inspectorShownWidth} onClose={closeInspector} timeMs={timeMs} onSeek={seek} onTranslated={addTranslation}
                       onCut={cutRanges} onMarkHighlight={markHighlight} totalMs={totalMs}
-                      onMontage={timelinesHere.makeMontage && (!loaded?.outer || loaded.outer.kind === 'timeline') ? async (picked) => {
+                      onMontage={timelinesHere.makeMontage && (!loaded?.outer || loaded.outer.kind === 'timeline') ? async (picked,titleStyle) => {
                         const plan = planHighlightMontage(picked,totalMs);
-                        return plan ? timelinesHere.makeMontage!(plan) : t('plugin.cut.captionTrack.montage_unavailable');
+                        return plan ? timelinesHere.makeMontage!(plan,titleStyle) : t('plugin.cut.captionTrack.montage_unavailable');
                       } : null} pauseTrimContext={pauseTrimContext} onAdd={addCaption} onPreview={previewCaptions} onShowMotion={showMotion} />
                   ) : (
                     <AddedTabs.Provider value={addedTabs}>

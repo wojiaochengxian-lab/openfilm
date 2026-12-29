@@ -39,14 +39,15 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { Menu as MenuIcon, Plus } from 'lucide-react';
-import { filmApi, numberedTimeline, srcInto, srcOutOf, timelineLabel, useFilmTimelines, type FilmTimeline } from '@openfilm/film/page';
-import { askChat, holdPart, partsSwapped, clearResourceDrag, dragPicture, factsOfProbe, setResourceDragData, showProjectHere, toast, type PartAgentMark, type PartTabShown, type PartTurn, type ResourceDragItem } from 'openfilm/studio';
+import { filmApi, numberedTimeline, srcInto, srcOutOf, timelineLabel, useFilmTimelines, withWords, withVars, type Clip, type Op, type FilmTimeline } from '@openfilm/film/page';
+import { BUILT_IN, TEXT_COMPONENT, openingTitleVars, project, askChat, holdPart, partsSwapped, clearResourceDrag, dragPicture, factsOfProbe, setResourceDragData, showProjectHere, toast, type PartAgentMark, type PartTabShown, type PartTurn, type ResourceDragItem } from 'openfilm/studio';
 import { usePageInFront, usePartTabs, useT } from 'openfilm/studio/react';
 import { BrandLogo, CardButton, ConfirmDialog, ContextMenu, POPOVER_CHROME, type ContextMenuEntry } from 'openfilm/studio/ui';
 import { ToolButton } from './Timeline';
 import { TimelineCopyDialog, type TimelineCopy } from './TimelineCopyDialog';
 import { filmOf, holdsTimeline } from '../lib/timeline-nesting';
 import { montageOps, montageMarkers, type MontagePlan } from '../lib/highlight-montage';
+import { montageTitlePlan, type MontageTitleStyle } from '../lib/montage-titles';
 
 /** The words of where the chat's conversation is, by its kind (aimHeld, aimHeldHint, …). */
 const AIM_WORD = { held: 'Held' } as const;
@@ -173,7 +174,7 @@ export interface Timelines {
   /** every timeline, in the tabs' order, while there are two or more (what Export may make of each); else [] */
   all: ReadonlyArray<{ id: string; label: string }>;
   /** Assemble linked, trimmed clips of this timeline in a new timeline; never modify the source. */
-  makeMontage: ((plan: MontagePlan) => Promise<string | null>) | null;
+  makeMontage: ((plan: MontagePlan, titleStyle: MontageTitleStyle) => Promise<string | null>) | null;
 }
 
 /** The project's timelines for the editor. */
@@ -319,7 +320,7 @@ export function useTimelines(projectId: string, onError: (message: string) => vo
       if (done.made) showProjectHere(done.made.id);
     } catch (e) { failed(e); }
   };
-  const makeMontage = async (plan: MontagePlan): Promise<string | null> => {
+  const makeMontage = async (plan: MontagePlan, titleStyle: MontageTitleStyle): Promise<string | null> => {
     const label = (key: string) => t('plugin.cut.captionTrack.montage_' + key);
     if (shown.id !== projectId || !plan.segments.length) return label('unavailable');
     try {
@@ -332,12 +333,30 @@ export function useTimelines(projectId: string, onError: (message: string) => vo
       setList(created.timelines);
       const made = created.made;
       if (!made || !made.id || made.id === projectId || !made.folder || made.folder === shown.folder) return label('failed');
-      const target = await filmApi.film(made.id);
-      if (!target.value || target.value.tracks.some(tr => tr.clips.length || tr.captions)) return label('failed');
       const src = srcInto(filmOf(shown.folder), made.folder);
       const stage = source.value.stage ?? { w: 1920, h: 1080 };
+      const ops: Op[] = montageOps(plan, src, stage);
+      if (titleStyle !== 'none') {
+        const titles = montageTitlePlan(plan,stage,titleStyle);
+        if (titles.length) {
+          try {
+            // Take the built-in editable text component into the NEW timeline, never the source.
+            const taken = await project(made.id).takeSaved(`${BUILT_IN}/${TEXT_COMPONENT}`);
+            if (!('clip' in taken)) throw new Error('No editable text asset');
+            const own = taken.clip as Partial<Clip> & { src: string };
+            const titleOps: Op[] = titles.map((title,i)=>({
+              op:'insert',at:title.at,track:i===0?{insert:0}:0,
+              clip:{...own,id:`ts-montage-title-${i+1}`,box:title.box,size:{w:title.box.w,h:title.box.h},time:[0,title.duration],
+                overrides:withWords(withVars(own.overrides,{...openingTitleVars(titleStyle),...title.vars}),title.words)}
+            }));
+            ops.push(...titleOps);
+          } catch { toast(label('titlesFailed')); }
+        }
+      }
+      const target = await filmApi.film(made.id);
+      if (!target.value || target.value.tracks.some(tr => tr.clips.length || tr.captions)) return label('failed');
       // A single edit writes all the inserts to the NEW timeline, so cuts are contiguous.
-      await filmApi.edit(made.id, target.rev, montageOps(plan, src, stage));
+      await filmApi.edit(made.id, target.rev, ops);
       try { await filmApi.putMarkers(made.id, montageMarkers(plan), []); }
       catch { toast(label('markersFailed')); }
       try { await showProjectHere(made.id); }
