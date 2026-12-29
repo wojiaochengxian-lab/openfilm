@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: '22'
       - name: Run pure editor unit tests
-        run: node --experimental-strip-types --test plugins/film/src/lib/ready-looks.test.ts plugins/cut/src/lib/ready-text-motions.test.ts plugins/film/src/lib/text-look.test.ts plugins/cut/src/lib/pause-trim.test.ts plugins/film/src/lib/tvc-layouts.test.ts plugins/cut/src/lib/inspector-sections.test.ts plugins/cut/src/lib/highlight-candidates.test.ts plugins/cut/src/lib/highlight-montage.test.ts
+        run: node --experimental-strip-types --test plugins/film/src/lib/ready-looks.test.ts plugins/cut/src/lib/ready-text-motions.test.ts plugins/film/src/lib/text-look.test.ts plugins/cut/src/lib/pause-trim.test.ts plugins/film/src/lib/tvc-layouts.test.ts plugins/cut/src/lib/inspector-sections.test.ts plugins/cut/src/lib/highlight-candidates.test.ts plugins/cut/src/lib/highlight-montage.test.ts plugins/cut/src/lib/smart-caption-plan.test.ts
   typecheck:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -35,9 +35,10 @@ jobs:
       - name: Type-check editor plugins independently of the Mac runner
         run: node packages/openfilm/node_modules/typescript/bin/tsc -p plugins
   package:
+    needs: [verify, typecheck]
     concurrency:
       group: typestudio-mac-package-${{ github.ref }}
-      cancel-in-progress: false
+      cancel-in-progress: true
     runs-on: macos-latest
     timeout-minutes: 45
     env:
@@ -55,7 +56,7 @@ jobs:
         run: test "$(uname -m)" = arm64
       - run: pnpm install --frozen-lockfile
       - name: Verify editor features
-        run: node --experimental-strip-types --test plugins/film/src/lib/ready-looks.test.ts plugins/cut/src/lib/ready-text-motions.test.ts plugins/film/src/lib/text-look.test.ts plugins/cut/src/lib/pause-trim.test.ts plugins/film/src/lib/tvc-layouts.test.ts plugins/cut/src/lib/inspector-sections.test.ts plugins/cut/src/lib/highlight-candidates.test.ts plugins/cut/src/lib/highlight-montage.test.ts
+        run: node --experimental-strip-types --test plugins/film/src/lib/ready-looks.test.ts plugins/cut/src/lib/ready-text-motions.test.ts plugins/film/src/lib/text-look.test.ts plugins/cut/src/lib/pause-trim.test.ts plugins/film/src/lib/tvc-layouts.test.ts plugins/cut/src/lib/inspector-sections.test.ts plugins/cut/src/lib/highlight-candidates.test.ts plugins/cut/src/lib/highlight-montage.test.ts plugins/cut/src/lib/smart-caption-plan.test.ts
       - name: Type-check the editor plugins
         run: node packages/openfilm/node_modules/typescript/bin/tsc -p plugins
       - name: Package isolated Mac desktop preview

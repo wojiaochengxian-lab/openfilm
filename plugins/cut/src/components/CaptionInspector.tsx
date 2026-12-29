@@ -31,6 +31,7 @@ import { CaseField, common, FillField, hasCase, LayoutFields, LooksGrid, PartsFi
 import { Transcript, WordEffects } from './CaptionWords';
 import { PauseTrim, type PauseTrimContext } from './PauseTrim';
 import { HighlightPicker } from './HighlightPicker';
+import { SmartCaptionPanel } from './SmartCaptionPanel';
 import type { HighlightCandidate } from '../lib/highlight-candidates';
 import { wordEffectOf } from '../lib/word-effects';
 
@@ -234,6 +235,10 @@ export function CaptionInspector({ projectId, width, onClose, timeMs, onSeek, on
         </div>
       </Section>
       <Section id="caption-scope" title={t('plugin.cut.captionTrack.scopeAll')} bare>{scopeBar}</Section>
+      <Section id="smart-caption" title={t('plugin.cut.captionTrack.smart_title')} bare>
+        <SmartCaptionPanel key={sel.src} vtt={vtt} ids={ids} all={all} onSeek={onSeek}
+          onPreview={next => next ? show(next) : hide()} onWrite={next=>writeVtt(next)===writeVtt(vtt)?Promise.resolve(null):write(next,'plugin.cut.captionTrack.smart_step')} />
+      </Section>
       {/* a few looks a click away, the rest on their own tab */}
       <Section id="caption-presets" title={t('plugin.cut.captionTrack.presets')}
         aside={<button type="button" data-caption-more-looks="" onClick={() => setTab('wordart')} className={fieldStyles.link}>{t('plugin.cut.wordsLook.more')}<ChevronRight size={13} /></button>}>
