@@ -42,3 +42,18 @@ test('the fields read a ready look, and a change of one of them keeps the rest o
   assert.match(plateVars({ ...plate, radius: 0.2 }, pill)['--box']!, /^linear-gradient/);
   assert.deepEqual(edgeVars(edgeOf(look('outline'))), { '--stroke': look('outline')['--stroke'], '--stroke-color': look('outline')['--stroke-color'] });
 });
+
+
+test('the advanced display looks have editable gradients and layered depth', () => {
+  const get = (id: string) => READY_LOOKS.find((item) => item.id === id)!.vars;
+  for (const id of ["chrome-steel","rose-metal","prism-glass","pearl-satin","holo-shift","deep-extrude","electric-violet","midnight-badge"]) {
+    const vars = get(id);
+    assert.equal(readyLookOf(vars), id);
+    assert.deepEqual(Object.keys(vars).sort(), [...PAINT_VARS].sort());
+  }
+  assert.equal(gradientOf(get('chrome-steel')['--fill'])!.stops.length, 5);
+  assert.equal(gradientOf(get('rose-metal')['--fill'])!.stops.length, 5);
+  assert.ok(glowOf(get('prism-glass')));
+  assert.equal(get('deep-extrude')['--shadow']!.split(',').length, 5);
+  assert.ok(plateOf(get('midnight-badge')));
+});

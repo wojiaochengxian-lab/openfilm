@@ -1893,7 +1893,15 @@
     "champagne": "香槟金",
     "tech-cyan": "科技青蓝",
     "campaign-red": "品牌红",
-    "editorial-ivory": "杂志象牙白"
+    "editorial-ivory": "杂志象牙白",
+    "chrome-steel": "镜面银钢",
+    "rose-metal": "玫瑰金属",
+    "prism-glass": "棱镜玻璃",
+    "pearl-satin": "珍珠缎面",
+    "holo-shift": "全息虹彩",
+    "deep-extrude": "深层立体",
+    "electric-violet": "电光紫",
+    "midnight-badge": "午夜品牌牌"
   },
   "timeline": {
     "applying": "正在保存 film.html…",

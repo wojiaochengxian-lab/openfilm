@@ -1893,7 +1893,15 @@
     "champagne": "Champagne gold",
     "tech-cyan": "Tech cyan",
     "campaign-red": "Campaign red",
-    "editorial-ivory": "Editorial ivory"
+    "editorial-ivory": "Editorial ivory",
+    "chrome-steel": "Chrome steel",
+    "rose-metal": "Rose metal",
+    "prism-glass": "Prism glass",
+    "pearl-satin": "Pearl satin",
+    "holo-shift": "Holographic",
+    "deep-extrude": "Deep extrusion",
+    "electric-violet": "Electric violet",
+    "midnight-badge": "Midnight brand badge"
   },
   "timeline": {
     "applying": "Saving film.html…",

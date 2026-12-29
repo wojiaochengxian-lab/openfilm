@@ -52,6 +52,15 @@ export const READY_LOOKS: readonly ReadyLook[] = [
   { id: 'tech-cyan', vars: painted({ ink: along(90, '#e7ffff', '#55dcff', '#2585ff'), edge: { width: 0.055, color: '#07345e' }, glow: { color: '#16bfff', range: 0.13, strength: 72 } }) },
   { id: 'campaign-red', vars: painted({ ink: '#e51d35', edge: { width: 0.2, color: '#ffffff' }, shadow: { color: '#4a0710', alpha: 0.38, blur: 0.12, distance: 0.035 } }) },
   { id: 'editorial-ivory', vars: painted({ ink: '#f4efe4', edge: { width: 0.025, color: '#28231e' }, shadow: { color: '#171411', alpha: 0.3, blur: 0.08, distance: 0.02 } }) },
+  /* Original display looks for product titles, posters and motion typography. */
+  { id: 'chrome-steel', vars: painted({ ink: along(180, '#f9fcff', '#97a4b1', '#f6faff', '#465363', '#c9d5df'), edge: { width: 0.035, color: '#384452' }, shadow: { color: '#101a29', alpha: 0.5, blur: 0.12 } }) },
+  { id: 'rose-metal', vars: painted({ ink: along(180, '#fff5ec', '#ddaa91', '#fff0da', '#9a5949', '#edb597'), edge: { width: 0.035, color: '#794336' }, shadow: { color: '#341914', alpha: 0.45, blur: 0.15 } }) },
+  { id: 'prism-glass', vars: painted({ ink: along(135, '#eafff8', '#b4eee9', '#d7ecff', '#879dcc', '#f3f5ff'), edge: { width: 0.06, color: '#f1ffff' }, glow: { color: '#63d9ed', range: 0.12, strength: 65 }, shadow: { color: '#143453', alpha: 0.5, blur: 0.13 } }) },
+  { id: 'pearl-satin', vars: painted({ ink: along(180, '#fffdf8', '#ded7f1', '#ffffff', '#dfd4c8'), edge: { width: 0.025, color: '#9e94a4' }, shadow: { color: '#272035', alpha: 0.35, blur: 0.1 } }) },
+  { id: 'holo-shift', vars: painted({ ink: along(120, '#91f5ee', '#6688ff', '#d5a1ff', '#ffcfbb', '#bbfff1'), edge: { width: 0.055, color: '#34295d' }, glow: { color: '#b78dff', range: 0.12, strength: 72 } }) },
+  { id: 'deep-extrude', vars: painted({ ink: along(180, '#ffdf7b', '#f4a43b'), edge: { width: 0.045, color: '#66361e' }, more: { '--shadow': '0.025em 0.025em 0 #b76231, 0.05em 0.05em 0 #a34b2b, 0.075em 0.075em 0 #893820, 0.1em 0.1em 0 #6c291b, 0.125em 0.125em 0 #542017' } }) },
+  { id: 'electric-violet', vars: painted({ ink: along(90, '#f3e9ff', '#bd9cff', '#fae8ff'), edge: { width: 0.045, color: '#8854ff' }, glow: { color: '#a52dff', range: 0.2, strength: 88 }, shadow: { color: '#4b156d', alpha: 0.5, blur: 0.09 } }) },
+  { id: 'midnight-badge', vars: painted({ ink: '#eddfcb', plate: { color: '#161b27', alpha: 0.92, across: 0.5, down: 0.2, radius: 0.07 }, shadow: { alpha: 0.28, blur: 0.08, distance: 0.025 } }) },
 ];
 
 /** Which ready look words that have `vars` have now ('': nothing on them), or null: one of their own. */
