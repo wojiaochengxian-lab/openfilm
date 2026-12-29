@@ -19,6 +19,11 @@ jobs:
           node-version: '22'
       - name: Run pure editor unit tests
         run: node --experimental-strip-types --test plugins/film/src/lib/ready-looks.test.ts plugins/cut/src/lib/ready-text-motions.test.ts plugins/film/src/lib/text-look.test.ts plugins/cut/src/lib/pause-trim.test.ts plugins/film/src/lib/tvc-layouts.test.ts plugins/cut/src/lib/inspector-sections.test.ts plugins/cut/src/lib/highlight-candidates.test.ts plugins/cut/src/lib/highlight-montage.test.ts plugins/cut/src/lib/smart-caption-plan.test.ts plugins/cut/src/lib/smart-caption-split.test.ts plugins/cut/src/lib/ai-highlight-brief.test.ts plugins/cut/src/lib/montage-titles.test.ts
+      - name: Verify isolated app identity
+        run: |
+          node --test apps/desktop/src/flavor.test.mjs apps/desktop/src/deep-links.test.mjs
+          node --check apps/desktop/scripts/release.mjs
+          node --check apps/desktop/src/main.mjs
   typecheck:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -63,14 +68,17 @@ jobs:
         run: node packages/openfilm/node_modules/typescript/bin/tsc -p plugins
       - name: Package isolated Mac desktop preview
         working-directory: apps/desktop
-        run: npm run release -- --preview --unsigned --arch=arm64
+        run: npm run release -- --typestudio --unsigned --arch=arm64
       - name: Verify app signature and binary
         shell: bash
         run: |
-          app="$(find apps/desktop/.release/arm64/out -type d -name 'OpenFilm Preview.app' -print -quit)"
+          app="$(find apps/desktop/.release/arm64/out -type d -name 'TypeStudio.app' -print -quit)"
           test -n "$app"
           codesign --verify --deep --strict "$app"
-          lipo -archs "$app/Contents/MacOS/openfilm-preview" | grep -w arm64
+          plist="$app/Contents/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" = 'dev.typestudio.desktop'
+          executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")"
+          lipo -archs "$app/Contents/MacOS/$executable" | grep -w arm64
       - uses: actions/upload-artifact@v4
         with:
           name: TypeStudio-Mac-arm64-preview
