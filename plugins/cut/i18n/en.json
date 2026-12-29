@@ -1888,7 +1888,12 @@
     "neon-blue": "Blue neon",
     "label-dark": "Dark label",
     "label-yellow": "Yellow label",
-    "pop": "Pop"
+    "pop": "Pop",
+    "cinema-white": "Cinema white",
+    "champagne": "Champagne gold",
+    "tech-cyan": "Tech cyan",
+    "campaign-red": "Campaign red",
+    "editorial-ivory": "Editorial ivory"
   },
   "timeline": {
     "applying": "Saving film.html…",
