@@ -1,0 +1,47 @@
+name: TypeStudio - Mac preview
+# Local preview only: no upstream publishing, credentials, or update channel.
+on:
+  push:
+    branches: [feature/chinese-studio]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: typestudio-mac-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - name: Confirm Apple Silicon runner
+        run: test "$(uname -m)" = arm64
+      - run: pnpm install --frozen-lockfile
+      - name: Verify typography
+        run: node --experimental-strip-types --test plugins/film/src/lib/ready-looks.test.ts
+      - name: Package isolated Mac desktop preview
+        working-directory: apps/desktop
+        run: npm run release -- --preview --unsigned --arch=arm64
+      - name: Verify app signature and binary
+        shell: bash
+        run: |
+          app="$(find apps/desktop/.release/arm64/out -type d -name 'OpenFilm Preview.app' -print -quit)"
+          test -n "$app"
+          codesign --verify --deep --strict "$app"
+          lipo -archs "$app/Contents/MacOS/openfilm-preview" | grep -w arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TypeStudio-Mac-arm64-preview
+          path: apps/desktop/.release/arm64/out/*.dmg
+          if-no-files-found: error
+          retention-days: 14
