@@ -3737,6 +3737,12 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
     const at = snapToFrame(atMs);
     setMarkedRange((range) => markRange(range, point, at, totalMs));
   }, [totalMs]);
+  const markHighlight = React.useCallback((range: { startMs: number; endMs: number }) => {
+    if (!Number.isFinite(range.startMs) || !Number.isFinite(range.endMs) || range.startMs < 0 || range.endMs > totalMs || range.endMs <= range.startMs) return false;
+    setMarkedRange(orderedRange(range.startMs, range.endMs));
+    seek(range.startMs);
+    return true;
+  }, [totalMs, seek]);
   const hadRange = React.useRef(false);
   React.useEffect(() => {
     if (hadRange.current && !rangeSelection) toast.show(t('plugin.cut.timeline.rangeCleared'));
@@ -6397,7 +6403,7 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
                     <CaptionsMaker actions={libraryCaptions} width={inspectorShownWidth} onClose={closeInspector} />
                   ) : inspectorContent === 'captions' ? (
                     <CaptionInspector projectId={projectId} width={inspectorShownWidth} onClose={closeInspector} timeMs={timeMs} onSeek={seek} onTranslated={addTranslation}
-                      onCut={cutRanges} pauseTrimContext={pauseTrimContext} onAdd={addCaption} onPreview={previewCaptions} onShowMotion={showMotion} />
+                      onCut={cutRanges} onMarkHighlight={markHighlight} pauseTrimContext={pauseTrimContext} onAdd={addCaption} onPreview={previewCaptions} onShowMotion={showMotion} />
                   ) : (
                     <AddedTabs.Provider value={addedTabs}>
                     <AddedToSections.Provider value={addedRows}>
