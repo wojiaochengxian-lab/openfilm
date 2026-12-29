@@ -1,4 +1,3 @@
-import React from 'react';
 import { useLanguage, useT } from 'openfilm/studio/react';
 import { TVC_LAYOUTS, tvcVars, type TvcLayout, type TvcRole } from '@openfilm/film/page';
 import { Tile, Tiles } from './inspector-fields';

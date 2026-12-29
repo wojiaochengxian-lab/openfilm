@@ -46,6 +46,7 @@ import { BrandLogo, CardButton, ConfirmDialog, ContextMenu, POPOVER_CHROME, type
 import { ToolButton } from './Timeline';
 import { TimelineCopyDialog, type TimelineCopy } from './TimelineCopyDialog';
 import { filmOf, holdsTimeline } from '../lib/timeline-nesting';
+import { montageOps, montageMarkers, type MontagePlan } from '../lib/highlight-montage';
 
 /** The words of where the chat's conversation is, by its kind (aimHeld, aimHeldHint, …). */
 const AIM_WORD = { held: 'Held' } as const;
@@ -171,6 +172,8 @@ export interface Timelines {
   nestedOf: (src: string | undefined) => FilmTimeline | null;
   /** every timeline, in the tabs' order, while there are two or more (what Export may make of each); else [] */
   all: ReadonlyArray<{ id: string; label: string }>;
+  /** Assemble linked, trimmed clips of this timeline in a new timeline; never modify the source. */
+  makeMontage: ((plan: MontagePlan) => Promise<string | null>) | null;
 }
 
 /** The project's timelines for the editor. */
@@ -290,7 +293,7 @@ export function useTimelines(projectId: string, onError: (message: string) => vo
   /* every timeline by id and name, the same array while they stay the same (Export ticks them; its tray follows them) */
   const allKey = list && list.length > 1 ? JSON.stringify(list.map((x) => [x.id, timelineLabel(t, x)])) : '';
   const all = React.useMemo(() => (allKey ? (JSON.parse(allKey) as Array<[string, string]>).map(([id, label]) => ({ id, label })) : []), [allKey]);
-  if (!list || !main || !shown) return { plus: null, tabs: null, nestedOf, all };
+  if (!list || !main || !shown) return { plus: null, tabs: null, nestedOf, all, makeMontage: null };
   const names = list.map((x) => timelineLabel(t, x));
   const show = (timeline: FilmTimeline) => { if (timeline.id !== projectId) showProjectHere(timeline.id); };
   const reopen = (timeline: FilmTimeline) => {
@@ -315,6 +318,34 @@ export function useTimelines(projectId: string, onError: (message: string) => vo
       setList(done.timelines);
       if (done.made) showProjectHere(done.made.id);
     } catch (e) { failed(e); }
+  };
+  const makeMontage = async (plan: MontagePlan): Promise<string | null> => {
+    const label = (key: string) => t('plugin.cut.captionTrack.montage_' + key);
+    if (shown.id !== projectId || !plan.segments.length) return label('unavailable');
+    try {
+      // Settle the source before the new timeline references it.
+      await settle();
+      const source = await filmApi.film(projectId);
+      if (!source.value || source.filmMissing) return label('unavailable');
+      const name = freeTimelineName(label('name'), names, 1);
+      const created = await filmApi.newTimeline(projectId, name, null);
+      setList(created.timelines);
+      const made = created.made;
+      if (!made || !made.id || made.id === projectId || !made.folder || made.folder === shown.folder) return label('failed');
+      const target = await filmApi.film(made.id);
+      if (!target.value || target.value.tracks.some(tr => tr.clips.length || tr.captions)) return label('failed');
+      const src = srcInto(filmOf(shown.folder), made.folder);
+      const stage = source.value.stage ?? { w: 1920, h: 1080 };
+      // A single edit writes all the inserts to the NEW timeline, so cuts are contiguous.
+      await filmApi.edit(made.id, target.rev, montageOps(plan, src, stage));
+      try { await filmApi.putMarkers(made.id, montageMarkers(plan), []); }
+      catch { toast(label('markersFailed')); }
+      try { await showProjectHere(made.id); }
+      catch { toast(label('switchFailed')); }
+      return null;
+    } catch (e) {
+      return label('failed') + ' ' + (e instanceof Error ? e.message : String(e));
+    }
   };
   const rename = async (timeline: FilmTimeline, name: string) => {
     setRenaming(null);
@@ -624,5 +655,5 @@ export function useTimelines(projectId: string, onError: (message: string) => vo
       {away === 'right' ? awayMark : null}
     </div>
   );
-  return { plus, tabs, nestedOf, all };
+  return { plus, tabs, nestedOf, all, makeMontage };
 }

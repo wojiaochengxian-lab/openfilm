@@ -115,6 +115,7 @@ import { trackFlagStep, type SessionTimeline } from './OperationHistory';
 import { MarkButton, ViewerBar } from './ViewerBar';
 import { SafeArea } from './SafeArea';
 import { useTimelines } from './TimelineTabs';
+import { planHighlightMontage } from '../lib/highlight-montage';
 import { AudioMeters, AUDIO_METERS_WIDTH } from './AudioMeters';
 import { ViewerZoom, ViewerZoomButton } from './ViewerZoom';
 import type { PlaybackClock } from './LiveTime';
@@ -6403,7 +6404,11 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
                     <CaptionsMaker actions={libraryCaptions} width={inspectorShownWidth} onClose={closeInspector} />
                   ) : inspectorContent === 'captions' ? (
                     <CaptionInspector projectId={projectId} width={inspectorShownWidth} onClose={closeInspector} timeMs={timeMs} onSeek={seek} onTranslated={addTranslation}
-                      onCut={cutRanges} onMarkHighlight={markHighlight} pauseTrimContext={pauseTrimContext} onAdd={addCaption} onPreview={previewCaptions} onShowMotion={showMotion} />
+                      onCut={cutRanges} onMarkHighlight={markHighlight} totalMs={totalMs}
+                      onMontage={timelinesHere.makeMontage && (!loaded?.outer || loaded.outer.kind === 'timeline') ? async (picked) => {
+                        const plan = planHighlightMontage(picked,totalMs);
+                        return plan ? timelinesHere.makeMontage!(plan) : t('plugin.cut.captionTrack.montage_unavailable');
+                      } : null} pauseTrimContext={pauseTrimContext} onAdd={addCaption} onPreview={previewCaptions} onShowMotion={showMotion} />
                   ) : (
                     <AddedTabs.Provider value={addedTabs}>
                     <AddedToSections.Provider value={addedRows}>

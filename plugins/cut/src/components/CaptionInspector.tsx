@@ -31,6 +31,7 @@ import { CaseField, common, FillField, hasCase, LayoutFields, LooksGrid, PartsFi
 import { Transcript, WordEffects } from './CaptionWords';
 import { PauseTrim, type PauseTrimContext } from './PauseTrim';
 import { HighlightPicker } from './HighlightPicker';
+import type { HighlightCandidate } from '../lib/highlight-candidates';
 import { wordEffectOf } from '../lib/word-effects';
 
 type Tab = 'lines' | 'text' | 'wordart' | 'motion';
@@ -43,7 +44,7 @@ const num = (v: string | undefined, or = 0) => { const n = Number.parseFloat(v ?
 /** What of a look a caption draws: how its letters are, what is around them, its motions. */
 const DRAWN: readonly string[] = [...LOOK_VARS, ...CAPTION_CSS, ...Object.values(MOTION_VARS).flat()];
 
-export function CaptionInspector({ projectId, width, onClose, timeMs, onSeek, onTranslated, onCut, onMarkHighlight, pauseTrimContext, onAdd, onPreview, onShowMotion }: {
+export function CaptionInspector({ projectId, width, onClose, timeMs, onSeek, onTranslated, onCut, onMarkHighlight, totalMs, onMontage, pauseTrimContext, onAdd, onPreview, onShowMotion }: {
   projectId: string;
   width: number;
   onClose: () => void;
@@ -55,6 +56,8 @@ export function CaptionInspector({ projectId, width, onClose, timeMs, onSeek, on
   /** Stretches of the film (ms) cut out, picture and sound with them, everything after closed up: null, or why not. */
   onCut: (ranges: readonly { startMs: number; endMs: number }[]) => Promise<string | null>;
   onMarkHighlight: (range: { startMs: number; endMs: number }) => boolean;
+  totalMs: number;
+  onMontage: ((candidates: readonly HighlightCandidate[]) => Promise<string | null>) | null;
   pauseTrimContext: PauseTrimContext;
   /** A caption put on the track at a time (it picked, its words to type): null, or why not. */
   onAdd: (src: string, atMs: number) => Promise<string | null>;
@@ -273,7 +276,7 @@ export function CaptionInspector({ projectId, width, onClose, timeMs, onSeek, on
           onSplit={splitAt}
           onJoin={joinTo}
           onRemove={(gone) => { setCaptionSelection(null); void write(removeCues(vtt, gone), 'plugin.cut.captionTrack.stepRemove'); }}
-          onAdd={onAdd} onCut={onCut} onMarkHighlight={onMarkHighlight} pauseTrimContext={pauseTrimContext} onTranslated={onTranslated} />
+          onAdd={onAdd} onCut={onCut} onMarkHighlight={onMarkHighlight} totalMs={totalMs} onMontage={onMontage} pauseTrimContext={pauseTrimContext} onTranslated={onTranslated} />
       ) : (
         <>
           {tab === 'text' ? basic : (
@@ -383,7 +386,7 @@ function Words({ text, many, onEdit, onSplit, onJoin, typeAgain, onTyping }: {
  * The Captions tab: the track at a glance; its lines numbered, found by a search, each corrected in place, a caption
  * added after it or deleted; with Cut by captions on, lines ticked are cut out of the film; the track translated.
  */
-function Lines({ projectId, vtt, src, ids, timeMs, onSeek, onEdit, onSplit, onJoin, onRemove, onAdd, onCut, onMarkHighlight, pauseTrimContext, onTranslated }: {
+function Lines({ projectId, vtt, src, ids, timeMs, onSeek, onEdit, onSplit, onJoin, onRemove, onAdd, onCut, onMarkHighlight, totalMs, onMontage, pauseTrimContext, onTranslated }: {
   projectId: string; vtt: Vtt; src: string; ids: readonly string[]; timeMs: number;
   onSeek: (ms: number) => void; onEdit: (id: string, words: string) => void; onRemove: (ids: ReadonlySet<string>) => void;
   /** Enter in a line's words: it cut in two there, the new one's id and where to type in it (null: it could not be) */
@@ -394,6 +397,8 @@ function Lines({ projectId, vtt, src, ids, timeMs, onSeek, onEdit, onSplit, onJo
   onAdd: (src: string, atMs: number) => Promise<string | null>;
   onCut: (ranges: readonly { startMs: number; endMs: number }[]) => Promise<string | null>;
   onMarkHighlight: (range: { startMs: number; endMs: number }) => boolean;
+  totalMs: number;
+  onMontage: ((candidates: readonly HighlightCandidate[]) => Promise<string | null>) | null;
   pauseTrimContext: PauseTrimContext;
   onTranslated: (from: string, src: string, language: string) => Promise<string | null>;
 }) {
@@ -437,7 +442,7 @@ function Lines({ projectId, vtt, src, ids, timeMs, onSeek, onEdit, onSplit, onJo
         </button>
         </>
       ) : null}
-      {highlighting ? <HighlightPicker vtt={vtt} onSeek={onSeek} onMark={onMarkHighlight} onDone={() => setHighlighting(false)} /> : pausing ? <PauseTrim vtt={vtt} context={pauseTrimContext} onSeek={onSeek} onCut={onCut} onDone={() => setPausing(false)} /> : cutting ? <Transcript vtt={vtt} timeMs={timeMs} onSeek={onSeek} onCut={onCut} onDone={() => setCutting(false)} /> : (
+      {highlighting ? <HighlightPicker vtt={vtt} totalMs={totalMs} onSeek={onSeek} onMark={onMarkHighlight} onMontage={onMontage} onDone={() => setHighlighting(false)} /> : pausing ? <PauseTrim vtt={vtt} context={pauseTrimContext} onSeek={onSeek} onCut={onCut} onDone={() => setPausing(false)} /> : cutting ? <Transcript vtt={vtt} timeMs={timeMs} onSeek={onSeek} onCut={onCut} onDone={() => setCutting(false)} /> : (
       <div className="-mx-1 flex flex-col">
         {rows.map(({ c, n, text }) => (
           <CueLine key={c.id} n={n} text={text} on={c.start * 1000 <= timeMs && timeMs < c.end * 1000} picked={ids.includes(c.id)}
