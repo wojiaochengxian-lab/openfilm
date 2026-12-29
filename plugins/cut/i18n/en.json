@@ -1853,6 +1853,8 @@
     "wholeOnly": "For the whole line",
     "wordart": "Word art",
     "wordsHint": "Your words here",
+    "tvcLayouts": "Commercial title layouts",
+    "tvcLayoutHint": "Apply a layout to the whole title. Line breaks separate the headline and small copy; content, fonts, base size and motion stay editable.",
     "addWordart": "Add word art"
   },
   "wordsLook": {

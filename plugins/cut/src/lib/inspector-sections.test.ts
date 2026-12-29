@@ -43,3 +43,8 @@ test('Tab from number to number passes over hidden pages and folded groups', () 
   assert.equal(inspectorFieldVisible(field(true)), false);
   assert.equal(inspectorFieldVisible(field(false)), true);
 });
+
+test('commercial title layouts are on the text page', () => {
+  assert.deepEqual(inspectorPlace('tvc-layouts'),{tab:'text'});
+  assert.deepEqual(inspectorTabs(['position','tvc-layouts']),['text','picture']);
+});

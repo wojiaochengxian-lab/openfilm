@@ -1853,6 +1853,8 @@
     "wholeOnly": "以下对整段生效",
     "wordart": "花字",
     "wordsHint": "输入文字",
+    "tvcLayouts": "商业广告文字版式",
+    "tvcLayoutHint": "点击套用整段文字的排版；换行可区分主标题与小字。保留内容、字体、字号基准和动画，可继续编辑。",
     "addWordart": "添加花字"
   },
   "wordsLook": {

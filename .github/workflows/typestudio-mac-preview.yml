@@ -10,8 +10,20 @@ concurrency:
   group: typestudio-mac-preview-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run pure editor unit tests
+        run: node --experimental-strip-types --test plugins/film/src/lib/ready-looks.test.ts plugins/cut/src/lib/ready-text-motions.test.ts plugins/film/src/lib/text-look.test.ts plugins/cut/src/lib/pause-trim.test.ts plugins/film/src/lib/tvc-layouts.test.ts plugins/cut/src/lib/inspector-sections.test.ts
   package:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 45
     env:
       NODE_OPTIONS: --max-old-space-size=4096
@@ -27,8 +39,8 @@ jobs:
       - name: Confirm Apple Silicon runner
         run: test "$(uname -m)" = arm64
       - run: pnpm install --frozen-lockfile
-      - name: Verify typography and smart rough cut
-        run: node --experimental-strip-types --test plugins/film/src/lib/ready-looks.test.ts plugins/cut/src/lib/ready-text-motions.test.ts plugins/film/src/lib/text-look.test.ts plugins/cut/src/lib/pause-trim.test.ts
+      - name: Verify editor features
+        run: node --experimental-strip-types --test plugins/film/src/lib/ready-looks.test.ts plugins/cut/src/lib/ready-text-motions.test.ts plugins/film/src/lib/text-look.test.ts plugins/cut/src/lib/pause-trim.test.ts plugins/film/src/lib/tvc-layouts.test.ts plugins/cut/src/lib/inspector-sections.test.ts
       - name: Type-check the editor plugins
         run: node packages/openfilm/node_modules/typescript/bin/tsc -p plugins
       - name: Package isolated Mac desktop preview
