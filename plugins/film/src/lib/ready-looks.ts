@@ -46,6 +46,12 @@ export const READY_LOOKS: readonly ReadyLook[] = [
   { id: 'label-dark', vars: painted({ ink: WHITE, plate: { color: '#000000', alpha: 0.6 } }) },
   { id: 'label-yellow', vars: painted({ ink: INK, plate: { color: '#ffd93b' } }) },
   { id: 'pop', vars: painted({ ink: '#ff3b30', edge: { width: 0.24, color: WHITE }, shadow: { alpha: 0.35, blur: 0.14 } }) },
+  /* TVC-oriented looks: restrained title cards, premium product copy, and high-contrast campaign accents. */
+  { id: 'cinema-white', vars: painted({ ink: '#fffdf7', shadow: { color: '#101820', alpha: 0.48, blur: 0.18, distance: 0.035 } }) },
+  { id: 'champagne', vars: painted({ ink: along(180, '#fff5d9', '#e8c77c', '#a97832'), edge: { width: 0.035, color: '#4d3218' }, shadow: { color: '#21170d', alpha: 0.42, blur: 0.16, distance: 0.045 } }) },
+  { id: 'tech-cyan', vars: painted({ ink: along(90, '#e7ffff', '#55dcff', '#2585ff'), edge: { width: 0.055, color: '#07345e' }, glow: { color: '#16bfff', range: 0.13, strength: 72 } }) },
+  { id: 'campaign-red', vars: painted({ ink: '#e51d35', edge: { width: 0.2, color: '#ffffff' }, shadow: { color: '#4a0710', alpha: 0.38, blur: 0.12, distance: 0.035 } }) },
+  { id: 'editorial-ivory', vars: painted({ ink: '#f4efe4', edge: { width: 0.025, color: '#28231e' }, shadow: { color: '#171411', alpha: 0.3, blur: 0.08, distance: 0.02 } }) },
 ];
 
 /** Which ready look words that have `vars` have now ('': nothing on them), or null: one of their own. */
