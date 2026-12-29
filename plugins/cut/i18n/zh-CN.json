@@ -1888,7 +1888,12 @@
     "neon-blue": "蓝色霓虹",
     "label-dark": "深色标签",
     "label-yellow": "黄色标签",
-    "pop": "红字白边"
+    "pop": "红字白边",
+    "cinema-white": "电影柔白",
+    "champagne": "香槟金",
+    "tech-cyan": "科技青蓝",
+    "campaign-red": "品牌红",
+    "editorial-ivory": "杂志象牙白"
   },
   "timeline": {
     "applying": "正在保存 film.html…",
