@@ -59,6 +59,7 @@ import { USAGE, strictTransport } from './mac-info.mjs';
 import { PAGES, pagesCompiler } from '../native/pages.mjs';
 import { installElectronLicenses, readElectronLicenses, verifyElectronLicenses } from './electron-licenses.mjs';
 import { verifyInstallerLicenses } from './installer-licenses.mjs';
+import { withPackLifecycleDisabled } from './pack-lifecycle.mjs';
 
 const require = createRequire(import.meta.url);
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -139,15 +140,20 @@ if (linux) cpSync(join(desktop, 'build/icon.png'), join(stage, 'build/icon.png')
    asks the shell for it, is the plain program icon every .exe without one gets, not the one resedit wrote */
 if (win) cpSync(join(desktop, 'build/icon.ico'), join(stage, 'build/icon.ico'));
 const pack = (dir) => packageManager('npm', ['pack', '--ignore-scripts', '--pack-destination', work, '--silent'], { cwd: dir, encoding: 'utf8' }).trim().split('\n').pop();
-/* the plugins that come with OpenFilm go in the package's own folder while it is packed (the release packs with
-   --ignore-scripts, so the package's prepack does not), then away again */
+/* the plugins that come with OpenFilm go in the package's own folder while it is packed, then away again.
+   The desktop build bundles them explicitly rather than running npm publishing hooks. */
 run(process.execPath, [join(protocol, 'scripts/bundle-plugins.mjs')], { cwd: protocol });
 try {
-  // Let npm select the package files. Keep only this build's editor in the tarball.
-  const [listing] = JSON.parse(packageManager('npm', ['pack', '--dry-run', '--ignore-scripts', '--json'], {
-    cwd: protocol, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
-  }));
-  copyPackageInputs(protocol, packageRoot, listing.files);
+  // npm may run prepare even with --ignore-scripts; it both rebuilds dist and
+  // contaminates the JSON listing. The staged package already has compiled UI.
+  // npm selects the files with the build-only hooks disabled. Copy that same
+  // manifest into the stage, so packing the stage cannot run those hooks either.
+  withPackLifecycleDisabled(protocol, () => {
+    const [listing] = JSON.parse(packageManager('npm', ['pack', '--dry-run', '--ignore-scripts', '--json'], {
+      cwd: protocol, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
+    }));
+    copyPackageInputs(protocol, packageRoot, listing.files);
+  });
 } finally {
   run(process.execPath, [join(protocol, 'scripts/bundle-plugins.mjs'), '--clean'], { cwd: protocol });
 }

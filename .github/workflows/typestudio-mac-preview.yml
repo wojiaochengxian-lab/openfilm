@@ -21,7 +21,7 @@ jobs:
         run: node --experimental-strip-types --test plugins/film/src/lib/ready-looks.test.ts plugins/cut/src/lib/ready-text-motions.test.ts plugins/film/src/lib/text-look.test.ts plugins/cut/src/lib/pause-trim.test.ts plugins/film/src/lib/tvc-layouts.test.ts plugins/cut/src/lib/inspector-sections.test.ts plugins/cut/src/lib/highlight-candidates.test.ts plugins/cut/src/lib/highlight-montage.test.ts plugins/cut/src/lib/smart-caption-plan.test.ts plugins/cut/src/lib/smart-caption-split.test.ts plugins/cut/src/lib/ai-highlight-brief.test.ts plugins/cut/src/lib/montage-titles.test.ts
       - name: Verify isolated app identity
         run: |
-          node --test apps/desktop/src/flavor.test.mjs apps/desktop/src/deep-links.test.mjs
+          node --test apps/desktop/src/flavor.test.mjs apps/desktop/src/deep-links.test.mjs apps/desktop/scripts/pack-lifecycle.test.mjs
           node --check apps/desktop/scripts/release.mjs
           node --check apps/desktop/src/main.mjs
   typecheck:
