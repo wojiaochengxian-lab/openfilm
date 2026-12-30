@@ -45,7 +45,7 @@ jobs:
     needs: [verify, typecheck]
     concurrency:
       group: typestudio-mac-package-${{ github.ref }}
-      cancel-in-progress: true
+      cancel-in-progress: false
     runs-on: macos-latest
     timeout-minutes: 45
     env:
