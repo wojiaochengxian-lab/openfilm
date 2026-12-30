@@ -81,13 +81,31 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" = 'dev.typestudio.desktop'
           executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")"
           lipo "$app/Contents/MacOS/$executable" -verify_arch arm64
-          # Inspect all executable Mach-O files and native addons; reject Intel-only files.
+          # Inspect all executable Mach-O files and native addons. A dependency may ship
+          # both platform-selected prebuilds; require a verified ARM64 counterpart.
           while IFS= read -r -d '' binary; do
             case "$(file -b "$binary")" in
-              *Mach-O*) lipo "$binary" -verify_arch arm64 || { echo "Wrong architecture: $binary"; exit 1; } ;;
+              *Mach-O*)
+                if ! lipo "$binary" -verify_arch arm64; then
+                  case "$binary" in
+                    */node_modules/*/prebuilds/darwin-x64/*.node)
+                      # Multi-architecture npm prebuilds are explicitly selected by platform
+                      # and arch at runtime. Permit x64 only in this named directory and
+                      # only when the same native addon has a real arm64 implementation.
+                      counterpart="${binary/\/prebuilds\/darwin-x64\//\/prebuilds\/darwin-arm64\/}"
+                      test -f "$counterpart" || { echo "Missing arm64 prebuild: $counterpart"; exit 1; }
+                      lipo "$binary" -verify_arch x86_64
+                      lipo "$counterpart" -verify_arch arm64
+                      echo "Verified paired arm64 prebuild: $counterpart"
+                      ;;
+                    *) echo "Wrong architecture: $binary"; exit 1 ;;
+                  esac
+                fi
+                ;;
             esac
           done < <(find "$app/Contents" -type f \( -perm -111 -o -name '*.node' -o -name '*.dylib' \) -print0)
           echo "Verified arm64 Mach-O executables and native addons. Runtime smoke test requires an Apple Silicon Mac."
+          hdiutil verify apps/desktop/.release/arm64/out/TypeStudio-arm64.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: TypeStudio-Mac-arm64-preview
