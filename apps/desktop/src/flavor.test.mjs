@@ -7,6 +7,7 @@ import { FLAVORS, flavorName } from './flavor.mjs';
 test('which app this is: packaged, the release unless built as the preview; from source, dev when asked', () => {
   assert.equal(flavorName({}, true, null), 'release');
   assert.equal(flavorName({}, true, 'preview'), 'preview');
+  assert.equal(flavorName({}, true, 'typestudio'), 'typestudio');
   assert.equal(flavorName({ OPENFILM_DESKTOP_FLAVOR: 'dev' }, true, null), 'release', 'a packaged app is never dev');
   assert.equal(flavorName({ OPENFILM_DESKTOP_FLAVOR: 'dev' }, false), 'dev');
   assert.equal(flavorName({}, false), 'release');
@@ -23,8 +24,8 @@ test('the preview shares nothing with an installed OpenFilm or the dev app', () 
   assert.ok(preview.studioHome, 'its own Studio home, not the machine\'s ~/.openfilm');
 });
 
-test('every app makes its projects in the person\'s one library', () => {
-  for (const flavor of Object.values(FLAVORS)) {
+test('upstream release, preview and dev use the person\'s one library', () => {
+  for (const flavor of [FLAVORS.release, FLAVORS.preview, FLAVORS.dev]) {
     assert.equal(flavor.library, null);
     /* the folder the person chose for it is kept in the machine's Studio home */
     assert.equal(flavor.sharedHome ?? join(homedir(), '.openfilm'), join(homedir(), '.openfilm'));
@@ -47,4 +48,18 @@ test('a lane of the dev app shares nothing but the library with the dev app or a
   assert.equal(sound.productName, 'OpenFilm Dev sound');
   assert.equal(sound.library, null);
   assert.equal(sound.sharedHome, join(homedir(), '.openfilm'));
+});
+
+test('TypeStudio has separate user data, library, home, port and bundle identity',()=>{
+  const {typestudio,release,preview,dev}=FLAVORS;
+  assert.equal(typestudio.productName,'TypeStudio');
+  assert.equal(typestudio.bundleId,'dev.typestudio.desktop');
+  assert.equal(typestudio.studioHome,join(homedir(),'.typestudio'));
+  assert.equal(typestudio.library,join(homedir(),'Movies','TypeStudio','Projects'));
+  assert.equal(typestudio.sharedHome,null);
+  for (const other of [release,preview,dev]) {
+    assert.notEqual(typestudio.bundleId,other.bundleId);
+    assert.notEqual(typestudio.studioHome,other.studioHome);
+    assert.ok(Math.abs(typestudio.studioPort-other.studioPort)>=3);
+  }
 });

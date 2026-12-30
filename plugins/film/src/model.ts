@@ -51,6 +51,7 @@ export * from './lib/grade.ts';
 export * from './lib/text-look.ts';
 export * as textPaint from './lib/text-paint.ts';
 export { NO_LOOK, READY_LOOKS, readyLookOf, type ReadyLook } from './lib/ready-looks.ts';
+export { TVC_LAYOUTS, tvcVars, tvcLayoutOf, withTvcLayout, type TvcLayout, type TvcRole } from './lib/tvc-layouts.ts';
 export * from '../lib/clip-motion.mjs';
 export * from '../lib/clip-mask.mjs';
 export * from '../lib/mask-path.mjs';

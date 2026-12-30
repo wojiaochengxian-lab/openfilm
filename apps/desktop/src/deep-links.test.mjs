@@ -34,6 +34,8 @@ test('openfilm:// is the installed OpenFilm\'s alone; every other app takes a sc
   assert.equal(schemeOf('dev', 'dev.openfilm.desktop.dev'), 'openfilm-dev');
   assert.equal(schemeOf('dev', 'dev.openfilm.desktop.dev.sound'), 'openfilm-dev-sound');
   assert.equal(schemeOf('preview', 'dev.openfilm.desktop.preview'), 'openfilm-preview');
+  assert.equal(schemeOf('typestudio','dev.typestudio.desktop'),'typestudio');
+  assert.equal(parseLink('openfilm://community/a/b','typestudio'),null);
   assert.equal(schemeOf('bench', 'dev.openfilm.desktop.bench'), null);
   /* OpenFilm Dev takes its own links, never openfilm.dev's */
   assert.deepEqual(parseLink('openfilm-dev://community/a/b', 'openfilm-dev'), { kind: 'community', uid: 'a/b' });

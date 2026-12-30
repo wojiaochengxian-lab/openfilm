@@ -3,7 +3,7 @@
  * machine's; `--unsigned` for a local try; `--platform=win --arch=x64|arm64` for the Windows installer;
  * `--platform=linux --arch=x64 [--target=deb,AppImage]` for Linux `.deb` and `.AppImage` packages, default on
  * Linux; `--official` for the project's own build; `--preview` for "OpenFilm Preview", an app of its own to try a
- * build in).
+ * build in); `--typestudio` for the independent TypeStudio build.
  *
  * Which build it is comes from the `openfilm` package's product files: a build of this source uses product.json,
  * empty in the repository (no update feed: the app never looks for updates); `--official` uses product.official.json
@@ -59,6 +59,7 @@ import { USAGE, strictTransport } from './mac-info.mjs';
 import { PAGES, pagesCompiler } from '../native/pages.mjs';
 import { installElectronLicenses, readElectronLicenses, verifyElectronLicenses } from './electron-licenses.mjs';
 import { verifyInstallerLicenses } from './installer-licenses.mjs';
+import { withPackLifecycleDisabled } from './pack-lifecycle.mjs';
 
 const require = createRequire(import.meta.url);
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -93,7 +94,8 @@ const official = process.argv.includes('--official');
 /* --preview: "OpenFilm Preview", to try a build in apart from an installed OpenFilm: its own name and bundle, data
    folder, Studio home, port and projects (src/flavor.mjs `preview`, from the package's `openfilmFlavor`); no updates */
 const preview = process.argv.includes('--preview');
-if (preview && official) throw new Error('--preview is never the official build');
+const typestudio = process.argv.includes('--typestudio');
+if ((preview && official) || (typestudio && (preview || official))) throw new Error('TypeStudio and preview are independent, non-official builds');
 if (official && askedTargets.some(target => !linux || !supportedLinuxTargets.includes(target))) {
   throw new Error('--official only accepts --target on Linux for verified installers: ' + supportedLinuxTargets.join(', '));
 }
@@ -102,11 +104,11 @@ if (official) {
   await checkEditorSources();
   console.log(await checkSources());
 }
-const NAME = preview ? 'OpenFilm Preview' : 'OpenFilm';
-const executableName = preview ? 'openfilm-preview' : 'openfilm';
+const NAME = typestudio ? 'TypeStudio' : preview ? 'OpenFilm Preview' : 'OpenFilm';
+const executableName = typestudio ? 'typestudio' : preview ? 'openfilm-preview' : 'openfilm';
 const productFile = join(protocol, official ? 'product.official.json' : 'product.json');
 const product = JSON.parse(readFileSync(productFile, 'utf8'));
-const updates = typeof product.desktop?.updates === 'string' ? product.desktop.updates.trim().replace(/\/+$/, '') : '';
+const updates = !typestudio && typeof product.desktop?.updates === 'string' ? product.desktop.updates.trim().replace(/\/+$/, '') : '';
 /** Where the packaged app looks for updates (the release's files are uploaded there), or null: it never looks. */
 export const FEED = updates ? `${updates}/${targetPlatform}/${arch}` : null;
 const NOTARY_PROFILE = process.env.OPENFILM_NOTARY_PROFILE || 'openfilm-notary';
@@ -138,15 +140,20 @@ if (linux) cpSync(join(desktop, 'build/icon.png'), join(stage, 'build/icon.png')
    asks the shell for it, is the plain program icon every .exe without one gets, not the one resedit wrote */
 if (win) cpSync(join(desktop, 'build/icon.ico'), join(stage, 'build/icon.ico'));
 const pack = (dir) => packageManager('npm', ['pack', '--ignore-scripts', '--pack-destination', work, '--silent'], { cwd: dir, encoding: 'utf8' }).trim().split('\n').pop();
-/* the plugins that come with OpenFilm go in the package's own folder while it is packed (the release packs with
-   --ignore-scripts, so the package's prepack does not), then away again */
+/* the plugins that come with OpenFilm go in the package's own folder while it is packed, then away again.
+   The desktop build bundles them explicitly rather than running npm publishing hooks. */
 run(process.execPath, [join(protocol, 'scripts/bundle-plugins.mjs')], { cwd: protocol });
 try {
-  // Let npm select the package files. Keep only this build's editor in the tarball.
-  const [listing] = JSON.parse(packageManager('npm', ['pack', '--dry-run', '--ignore-scripts', '--json'], {
-    cwd: protocol, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
-  }));
-  copyPackageInputs(protocol, packageRoot, listing.files);
+  // npm may run prepare even with --ignore-scripts; it both rebuilds dist and
+  // contaminates the JSON listing. The staged package already has compiled UI.
+  // npm selects the files with the build-only hooks disabled. Copy that same
+  // manifest into the stage, so packing the stage cannot run those hooks either.
+  withPackLifecycleDisabled(protocol, () => {
+    const [listing] = JSON.parse(packageManager('npm', ['pack', '--dry-run', '--ignore-scripts', '--json'], {
+      cwd: protocol, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
+    }));
+    copyPackageInputs(protocol, packageRoot, listing.files);
+  });
 } finally {
   run(process.execPath, [join(protocol, 'scripts/bundle-plugins.mjs'), '--clean'], { cwd: protocol });
 }
@@ -158,9 +165,9 @@ writeFileSync(join(stage, 'package.json'), `${JSON.stringify({
   name: 'openfilm-desktop',
   productName: NAME,
   ...(linux ? { desktopName: `${executableName}.desktop` } : {}),
-  ...(preview ? { openfilmFlavor: 'preview' } : {}),
+  ...(typestudio ? { openfilmFlavor: 'typestudio' } : preview ? { openfilmFlavor: 'preview' } : {}),
   version: pkg.version,
-  description: pkg.description,
+  description: typestudio ? 'TypeStudio – Chinese video editing and typography workspace' : pkg.description,
   homepage: 'https://openfilm.dev',
   author: 'OpenFilm',
   license: pkg.license,
@@ -177,7 +184,12 @@ if (offLock.length) {
   throw new Error(`The installer's packages are not the lockfile's:\n${offLock.map((p) => `  ${p.name} ${p.version} (locked: ${p.locked.join(', ')})`).join('\n')}`);
 }
 /* the build's product file */
-cpSync(productFile, join(stage, 'node_modules/openfilm/product.json'));
+if (typestudio) {
+  // Never point a TypeStudio build at the upstream desktop update feed.
+  const clean = { ...product, desktop: { ...product.desktop } };
+  delete clean.desktop.updates;
+  writeFileSync(join(stage, 'node_modules/openfilm/product.json'), JSON.stringify(clean, null, 2));
+} else cpSync(productFile, join(stage, 'node_modules/openfilm/product.json'));
 
 /* 2b. ffmpeg, the headless browser, Node and macOS helpers for the target platform and chip */
 const runtime = join(work, 'runtime');
@@ -211,7 +223,7 @@ for (const directory of [stage, runtime]) {
 }
 const linuxIcons = linux ? extractLinuxIcons(join(desktop, 'build/icon.icns'), join(work, 'icons')) : null;
 const builder = require('electron-builder');
-const appId = preview ? 'dev.openfilm.desktop.preview' : 'dev.openfilm.desktop';
+const appId = typestudio ? 'dev.typestudio.desktop' : preview ? 'dev.openfilm.desktop.preview' : 'dev.openfilm.desktop';
 const electronVersion = require('electron/package.json').version;
 const env = unsigned || !mac ? { CSC_IDENTITY_AUTO_DISCOVERY: 'false' } : { APPLE_KEYCHAIN_PROFILE: NOTARY_PROFILE, APPLE_TEAM_ID: TEAM_ID };
 Object.assign(process.env, env);
@@ -322,7 +334,7 @@ await builder.build({
     appId,
     /* openfilm:// links: a page of openfilm.dev opens the app on what it names (src/deep-links.mjs); OpenFilm Preview
        its own scheme, so an installed preview never takes openfilm.dev's links (schemeOf) */
-    protocols: [{ name: NAME, schemes: [preview ? 'openfilm-preview' : 'openfilm'] }],
+    protocols: [{ name: NAME, schemes: [typestudio ? 'typestudio' : preview ? 'openfilm-preview' : 'openfilm'] }],
     productName: NAME,
     copyright: 'Copyright © 2026 OpenFilm',
     electronVersion,

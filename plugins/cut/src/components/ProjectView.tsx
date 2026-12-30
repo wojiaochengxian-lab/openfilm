@@ -115,6 +115,7 @@ import { trackFlagStep, type SessionTimeline } from './OperationHistory';
 import { MarkButton, ViewerBar } from './ViewerBar';
 import { SafeArea } from './SafeArea';
 import { useTimelines } from './TimelineTabs';
+import { planHighlightMontage } from '../lib/highlight-montage';
 import { AudioMeters, AUDIO_METERS_WIDTH } from './AudioMeters';
 import { ViewerZoom, ViewerZoomButton } from './ViewerZoom';
 import type { PlaybackClock } from './LiveTime';
@@ -1069,6 +1070,17 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
      timeline's 字幕), or a file of the media */
   const [inspectorContent, setInspectorContent] = React.useState<'selection' | 'captions' | 'make-captions' | WorkspaceResource>('selection');
   const subs = useFilmSubtitles(projectId);
+  /* Automatic rough cuts also protect recognized speech and captions on other tracks.
+     A locked track would not ripple with the rest, so refuse the automatic action until it is unlocked. */
+  const pauseProtectedCues = React.useMemo(() => [
+    ...captionSrcs.flatMap(src => (cuesOf(src)?.cues ?? []).map(c => ({ start: c.start, end: c.end }))),
+    ...(subs.captions?.cues ?? []).map(c => ({ start: c.startMs / 1000, end: (c.startMs + c.durMs) / 1000 })),
+  ], [captionSrcs, cuesOf, subs.captions]);
+  const pauseTrimContext = React.useMemo(() => ({
+    protectedCues: pauseProtectedCues,
+    blocked: timelineTracks.some(tr => tr.locked && tr.blocks.length) ? 'locked' as const :
+      captionSrcs.some(src => !cuesOf(src)) ? 'loading' as const : null,
+  }), [pauseProtectedCues, timelineTracks, captionSrcs, cuesOf]);
   /** Cues of a caption track picked (on its row, or on the picture): their look and words in the inspector. */
   const showCaptionLook = React.useCallback(() => {
     setSelectedKeys((keys) => keys.filter((k) => isCueClip(k)));
@@ -3726,6 +3738,12 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
     const at = snapToFrame(atMs);
     setMarkedRange((range) => markRange(range, point, at, totalMs));
   }, [totalMs]);
+  const markHighlight = React.useCallback((range: { startMs: number; endMs: number }) => {
+    if (!Number.isFinite(range.startMs) || !Number.isFinite(range.endMs) || range.startMs < 0 || range.endMs > totalMs || range.endMs <= range.startMs) return false;
+    setMarkedRange(orderedRange(range.startMs, range.endMs));
+    seek(range.startMs);
+    return true;
+  }, [totalMs, seek]);
   const hadRange = React.useRef(false);
   React.useEffect(() => {
     if (hadRange.current && !rangeSelection) toast.show(t('plugin.cut.timeline.rangeCleared'));
@@ -6386,7 +6404,11 @@ export function ProjectView({ projectId, conversation = null, onProject }: {
                     <CaptionsMaker actions={libraryCaptions} width={inspectorShownWidth} onClose={closeInspector} />
                   ) : inspectorContent === 'captions' ? (
                     <CaptionInspector projectId={projectId} width={inspectorShownWidth} onClose={closeInspector} timeMs={timeMs} onSeek={seek} onTranslated={addTranslation}
-                      onCut={cutRanges} onAdd={addCaption} onPreview={previewCaptions} onShowMotion={showMotion} />
+                      onCut={cutRanges} onMarkHighlight={markHighlight} totalMs={totalMs}
+                      onMontage={timelinesHere.makeMontage && (!loaded?.outer || loaded.outer.kind === 'timeline') ? async (picked,titleStyle) => {
+                        const plan = planHighlightMontage(picked,totalMs);
+                        return plan ? timelinesHere.makeMontage!(plan,titleStyle) : t('plugin.cut.captionTrack.montage_unavailable');
+                      } : null} pauseTrimContext={pauseTrimContext} onAdd={addCaption} onPreview={previewCaptions} onShowMotion={showMotion} />
                   ) : (
                     <AddedTabs.Provider value={addedTabs}>
                     <AddedToSections.Provider value={addedRows}>

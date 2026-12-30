@@ -4,7 +4,7 @@
  * filled by the caller.
  *
  * The language is the person's choice in Settings → General, kept in localStorage `openfilm.language`, or the
- * system's ("system", the default: the first of the browser's languages there is a table for, else English). It is
+ * system's ("system": the first of the browser's languages there is a table for, else English). On first launch, Chinese is the default. It is
  * shown as `<html lang>`, which an app embedding Studio reads to match it.
  */
 import React from 'react';
@@ -75,14 +75,15 @@ export function languageFor(asked: readonly string[]): Language {
 function savedChoice(): LanguageChoice {
   try {
     const value = localStorage.getItem(KEY);
-    return LANGUAGES.some((l) => l.code === value) ? value as Language : 'system';
-  } catch { return 'system'; }
+    if (value === 'system') return 'system';
+    return LANGUAGES.some((l) => l.code === value) ? value as Language : 'zh-CN';
+  } catch { return 'zh-CN'; }
 }
 
 function current(): Language {
   const choice = savedChoice();
   if (choice !== 'system') return choice;
-  return typeof navigator === 'undefined' ? 'en' : languageFor(navigator.languages?.length ? navigator.languages : [navigator.language]);
+  return languageFor(typeof navigator !== 'undefined' ? navigator.languages : []);
 }
 
 /** The words plugins brought (addPluginWords), by language: `{ plugin: { <id>: … } }`. */
@@ -129,8 +130,7 @@ if (typeof window !== 'undefined') {
 
 export function setLanguageChoice(choice: LanguageChoice) {
   try {
-    if (choice === 'system') localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, choice);
+    localStorage.setItem(KEY, choice);
   } catch { /* not kept past this page */ }
   apply();
 }
@@ -139,12 +139,12 @@ const subscribe = (on: () => void) => { listeners.add(on); return () => { listen
 
 /** The language shown now; a change draws again whoever uses it. */
 export function useLanguage(): Language {
-  return React.useSyncExternalStore(subscribe, () => shown, () => 'en' as Language);
+  return React.useSyncExternalStore(subscribe, () => shown, () => 'zh-CN' as Language);
 }
 
 /** The person's choice (or "system") and a way to change it. */
 export function useLanguageChoice(): [LanguageChoice, (choice: LanguageChoice) => void] {
-  const choice = React.useSyncExternalStore(subscribe, savedChoice, () => 'system' as LanguageChoice);
+  const choice = React.useSyncExternalStore(subscribe, savedChoice, () => 'zh-CN' as LanguageChoice);
   return [choice, setLanguageChoice];
 }
 

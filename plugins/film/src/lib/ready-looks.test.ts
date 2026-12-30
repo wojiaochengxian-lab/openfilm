@@ -19,6 +19,16 @@ test('a ready look paints the letters and what is behind them, and nothing else'
   assert.equal(readyLookOf(textVars(withLine(withLine(words, { ...READY_LOOKS[0]!.vars }), { ...NO_LOOK }))), '');
 });
 
+test('the TVC typography looks are registered and keep the same paint-only contract', () => {
+  const ids = ['cinema-white', 'champagne', 'tech-cyan', 'campaign-red', 'editorial-ivory'];
+  for (const id of ids) {
+    const look = READY_LOOKS.find((one) => one.id === id);
+    assert.ok(look, `missing ready look: ${id}`);
+    assert.deepEqual(Object.keys(look.vars).sort(), [...PAINT_VARS].sort());
+    assert.equal(readyLookOf(look.vars), id);
+  }
+});
+
 test('the fields read a ready look, and a change of one of them keeps the rest of it', () => {
   const look = (id: string) => READY_LOOKS.find((one) => one.id === id)!.vars;
   assert.deepEqual(gradientOf(look('gold')['--fill'])!.stops.map((s) => s.at), [0, 50, 100]);
@@ -31,4 +41,19 @@ test('the fields read a ready look, and a change of one of them keeps the rest o
   const pill = look('pill'), plate = plateOf(pill)!;
   assert.match(plateVars({ ...plate, radius: 0.2 }, pill)['--box']!, /^linear-gradient/);
   assert.deepEqual(edgeVars(edgeOf(look('outline'))), { '--stroke': look('outline')['--stroke'], '--stroke-color': look('outline')['--stroke-color'] });
+});
+
+
+test('the advanced display looks have editable gradients and layered depth', () => {
+  const get = (id: string) => READY_LOOKS.find((item) => item.id === id)!.vars;
+  for (const id of ["chrome-steel","rose-metal","prism-glass","pearl-satin","holo-shift","deep-extrude","electric-violet","midnight-badge"]) {
+    const vars = get(id);
+    assert.equal(readyLookOf(vars), id);
+    assert.deepEqual(Object.keys(vars).sort(), [...PAINT_VARS].sort());
+  }
+  assert.equal(gradientOf(get('chrome-steel')['--fill'])!.stops.length, 5);
+  assert.equal(gradientOf(get('rose-metal')['--fill'])!.stops.length, 5);
+  assert.ok(glowOf(get('prism-glass')));
+  assert.equal(get('deep-extrude')['--shadow']!.split(',').length, 5);
+  assert.ok(plateOf(get('midnight-badge')));
 });

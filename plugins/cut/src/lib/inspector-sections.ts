@@ -21,6 +21,7 @@ const PAGES: Partial<Record<InspectorTab, readonly InspectorPage[]>> = {
 const PLACES: Readonly<Record<string, InspectorPlace>> = {
   text: { tab: 'text' },
   'text-looks': { tab: 'text' },
+  'tvc-layouts': { tab: 'text' },
   typography: { tab: 'text' },
   'text-edge': { tab: 'text' },
   'wordart-mine': { tab: 'wordart' },

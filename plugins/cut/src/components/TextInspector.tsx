@@ -16,7 +16,7 @@ import { useLanguage, useLibraryAdded, useLibraryIndex, useT } from 'openfilm/st
 import { joinFontFamily, splitFontFamily } from '../lib/font-styles';
 import { inLibrary, nameOf, setAdded, useSavedLooks, type LibraryItem } from 'openfilm/studio';
 import {
-  hasLook, inLook, keptLook, lookOnly, MOTION_VARS, packToAdd, READY_LOOKS, readyLookOf, NO_LOOK, RUN_STYLE, runValue, TEXT_DEFAULTS, textRuns, textVars, textWords,
+  hasLook, inLook, keptLook, lookOnly, MOTION_VARS, tvcLayoutOf, withTvcLayout, packToAdd, READY_LOOKS, readyLookOf, NO_LOOK, RUN_STYLE, runValue, TEXT_DEFAULTS, textRuns, textVars, textWords,
   withLetters, withLine, withMotion, withRuns, withVars, withWords, type MotionSlot, type RunKey, type TextRun,
 } from '@openfilm/film/page';
 import { TextStyleSample } from '@openfilm/film/page';
@@ -26,6 +26,8 @@ import { InspectorWorkspaceContext } from './InspectorWorkspace';
 import { CAPTION_MOTION_PARTS, MOTION_PARTS, MotionSwitch, useMotionPart } from './MotionSwitch';
 import { FontScopeContext } from '../lib/use-fonts';
 import { wordArt } from '../lib/word-art';
+import { READY_TEXT_MOTIONS } from '../lib/ready-text-motions';
+import { TvcLayoutTiles } from './TvcLayoutTiles';
 import { CaseField, common, FillField, hasCase, LayoutFields, LooksGrid, PartsFields, type ReadyLookTile, type Vars, type WordsModel } from './WordsLook';
 import type { PropsHost } from './PropertiesSection';
 
@@ -130,6 +132,8 @@ export function TextInspector({ texts, commit, motion = true, captions }: {
   const readyTiles: ReadyLookTile[] = READY_LOOKS.map((look) => ({ id: look.id, name: t(`plugin.cut.looks.${look.id}`), vars: look.vars }));
   const readyNow = common(all, readyLookOf);
   const readyOn = readyNow === MIXED ? null : readyNow;
+  const firstLayout = tvcLayoutOf(each[0]);
+  const layoutOn = each.every(o => tvcLayoutOf(o) === firstLayout) ? firstLayout : null;
   const paintOn = (vars: Vars) => { void write((overrides) => withLine(overrides, { ...vars })); };
   const pickTile = (look: ReadyLookTile | null) => (!look ? paintOn(NO_LOOK) : look.drop ? putOn(look.vars) : paintOn(look.vars));
   const paged = React.useContext(InspectorWorkspaceContext) != null;
@@ -189,7 +193,11 @@ export function TextInspector({ texts, commit, motion = true, captions }: {
   /* one of its ways to move: how long it takes (a loop: one round of it), and the library's motions for it */
   const motionFields = (slot: MotionSlot) => {
     const [nameKey, timeKey] = MOTION_VARS[slot];
-    const items = motions(slot).filter((item) => item.vars?.[nameKey] !== 'none');
+    const items = [
+      ...READY_TEXT_MOTIONS.filter((item) => item.slot === slot),
+      ...motions(slot).filter((item) => item.vars?.[nameKey] !== 'none' &&
+        !READY_TEXT_MOTIONS.some((ready) => ready.slot === slot && ready.vars?.[nameKey] === item.vars?.[nameKey])),
+    ];
     const on = common(all, (v) => v[nameKey]!);
     const time = common(all, (v) => num(v[timeKey]) ?? 0.5);
     const timed = (n: number): Make => (overrides) => withVars(overrides, { [timeKey]: `${n}s` });
@@ -255,6 +263,12 @@ export function TextInspector({ texts, commit, motion = true, captions }: {
             aside={paged ? <button type="button" data-text-more-looks="" onClick={() => openSection('wordart-basic')} className={fieldStyles.link}>{t('plugin.cut.wordsLook.more')}<ChevronRight size={13} /></button> : null}>
             <LooksGrid label={t('plugin.cut.captionTrack.presets')} looks={paged ? [...savedTiles, ...readyTiles] : readyTiles} on={savedOn ?? readyOn} few={paged} onPick={pickTile} data-text-looks="" />
           </Section>
+          {!range && apart ? (
+            <Section id="tvc-layouts" title={t('plugin.cut.textInspector.tvcLayouts')}>
+              <Note>{t('plugin.cut.textInspector.tvcLayoutHint')}</Note>
+              <TvcLayoutTiles on={layoutOn} onPick={layout => { void write(overrides => withTvcLayout(overrides, layout)); }} />
+            </Section>
+          ) : null}
           <Section id="typography" title={t('plugin.cut.inspector.typography')}>
             <FieldRow label={t('plugin.cut.textInspector.font')} {...(scope ? {
               aux: <SectionAction label={t('plugin.cut.textInspector.addFont')} onClick={() => fontFile.current?.click()}><Plus size={13} /></SectionAction>,

@@ -19,6 +19,7 @@ export const PROTOCOL = 'openfilm';
  */
 export function schemeOf(flavor, bundleId) {
   if (flavor === 'release') return PROTOCOL;
+  if (flavor === 'typestudio') return 'typestudio';
   if (flavor === 'bench') return null;
   const rest = bundleId.startsWith('dev.openfilm.desktop.') ? bundleId.slice('dev.openfilm.desktop.'.length) : '';
   return /^[a-z][a-z0-9.-]*$/.test(rest) ? `${PROTOCOL}-${rest.replace(/\./g, '-')}` : null;

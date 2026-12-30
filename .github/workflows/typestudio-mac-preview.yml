@@ -1,0 +1,131 @@
+name: TypeStudio - Mac preview
+# Local preview only: no upstream publishing, credentials, or update channel.
+on:
+  push:
+    branches: [feature/chinese-studio]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run pure editor unit tests
+        run: node --experimental-strip-types --test plugins/film/src/lib/ready-looks.test.ts plugins/cut/src/lib/ready-text-motions.test.ts plugins/film/src/lib/text-look.test.ts plugins/cut/src/lib/pause-trim.test.ts plugins/film/src/lib/tvc-layouts.test.ts plugins/cut/src/lib/inspector-sections.test.ts plugins/cut/src/lib/highlight-candidates.test.ts plugins/cut/src/lib/highlight-montage.test.ts plugins/cut/src/lib/smart-caption-plan.test.ts plugins/cut/src/lib/smart-caption-split.test.ts plugins/cut/src/lib/ai-highlight-brief.test.ts plugins/cut/src/lib/montage-titles.test.ts
+      - name: Verify isolated app identity
+        run: |
+          node --test apps/desktop/src/flavor.test.mjs apps/desktop/src/deep-links.test.mjs apps/desktop/scripts/pack-lifecycle.test.mjs
+          node --check apps/desktop/scripts/release.mjs
+          node --check apps/desktop/src/main.mjs
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Run real caption-editor integration test
+        run: node --experimental-strip-types --test plugins/cut/src/lib/smart-caption-split-integration.test.ts
+      - name: Type-check editor plugins independently of the Mac runner
+        run: node packages/openfilm/node_modules/typescript/bin/tsc -p plugins
+  package:
+    needs: [verify, typecheck]
+    concurrency:
+      group: typestudio-mac-package-${{ github.ref }}
+      cancel-in-progress: false
+    # Hosted arm64 runners repeatedly failed to acquire this job. Build the same arm64 target
+    # on the standard Intel Mac pool; the release script explicitly cross-compiles its helpers.
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - name: Confirm macOS build host (Intel cross-build to arm64)
+        run: test "$(uname -s)" = Darwin && test "$(uname -m)" = x86_64
+      - run: pnpm install --frozen-lockfile
+      - name: Verify editor features
+        run: node --experimental-strip-types --test plugins/film/src/lib/ready-looks.test.ts plugins/cut/src/lib/ready-text-motions.test.ts plugins/film/src/lib/text-look.test.ts plugins/cut/src/lib/pause-trim.test.ts plugins/film/src/lib/tvc-layouts.test.ts plugins/cut/src/lib/inspector-sections.test.ts plugins/cut/src/lib/highlight-candidates.test.ts plugins/cut/src/lib/highlight-montage.test.ts plugins/cut/src/lib/smart-caption-plan.test.ts plugins/cut/src/lib/smart-caption-split.test.ts plugins/cut/src/lib/ai-highlight-brief.test.ts plugins/cut/src/lib/montage-titles.test.ts
+      - name: Type-check the editor plugins
+        run: node packages/openfilm/node_modules/typescript/bin/tsc -p plugins
+      - name: Package isolated Mac desktop preview
+        id: package_build
+        working-directory: apps/desktop
+        run: npm run release -- --typestudio --unsigned --arch=arm64
+      - name: Verify app signature and binary
+        shell: bash
+        run: |
+          app="$(find apps/desktop/.release/arm64/out -type d -name 'TypeStudio.app' -print -quit)"
+          test -n "$app"
+          codesign --verify --deep --strict "$app"
+          plist="$app/Contents/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" = 'dev.typestudio.desktop'
+          executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")"
+          lipo "$app/Contents/MacOS/$executable" -verify_arch arm64
+          # Inspect all executable Mach-O files and native addons. A dependency may ship
+          # both platform-selected prebuilds; require a verified ARM64 counterpart.
+          failures=0
+          while IFS= read -r -d '' binary; do
+            case "$(file -b "$binary")" in
+              *Mach-O*)
+                if ! lipo "$binary" -verify_arch arm64; then
+                  case "$binary" in
+                    */node_modules/*/prebuilds/darwin-x64/*.node)
+                      # Multi-architecture npm prebuilds are explicitly selected by platform
+                      # and arch at runtime. Permit x64 only in this named directory and
+                      # only when the same native addon has a real arm64 implementation.
+                      prefix="${binary%/prebuilds/darwin-x64/*}"
+                      suffix="${binary##*/prebuilds/darwin-x64/}"
+                      counterpart="$prefix/prebuilds/darwin-arm64/$suffix"
+                      if test -f "$counterpart" && lipo "$binary" -verify_arch x86_64 && lipo "$counterpart" -verify_arch arm64; then
+                        echo "Verified paired arm64 prebuild: $counterpart"
+                      else
+                        echo "Missing or invalid ARM64 prebuild: $counterpart"
+                        failures=$((failures + 1))
+                      fi
+                      ;;
+                    *) echo "Wrong architecture: $binary"; failures=$((failures + 1)) ;;
+                  esac
+                fi
+                ;;
+            esac
+          done < <(find "$app/Contents" -type f \( -perm -111 -o -name '*.node' -o -name '*.dylib' \) -print0)
+          test "$failures" -eq 0 || { echo "$failures architecture check(s) failed"; exit 1; }
+          echo "Verified arm64 Mach-O executables and native addons. Runtime smoke test requires an Apple Silicon Mac."
+          hdiutil verify apps/desktop/.release/arm64/out/TypeStudio-arm64.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TypeStudio-Mac-arm64-preview
+          path: apps/desktop/.release/arm64/out/*.dmg
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - name: Retain unverified build for diagnostic recovery only
+        if: ${{ failure() && steps.package_build.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: TypeStudio-UNVERIFIED-diagnostic-do-not-install
+          path: apps/desktop/.release/arm64/out/TypeStudio-arm64.dmg
+          if-no-files-found: warn
+          retention-days: 2
+          compression-level: 0

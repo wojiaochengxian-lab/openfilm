@@ -8,6 +8,7 @@
  *   · preview — a packaged app built with `release --preview`, "OpenFilm Preview", to try a build in: its own data
  *               folder, Studio home and port, so it never meets an installed OpenFilm (its package says so:
  *               `openfilmFlavor`).
+ *   · typestudio — independently named build with its own library, Studio home, port and bundle identity.
  *   · dev     — `pnpm --filter @openfilm/desktop start`: this repository's code, with its own Studio home. A lane of
  *               it (`start --lane sound`, OPENFILM_DEV_LANE) is another such app beside it, "OpenFilm Dev sound", with
  *               its own name, bundle id, data folder, Studio home and port: one for each checkout being tried at once.
@@ -28,6 +29,10 @@ export const FLAVORS = Object.freeze({
   preview: {
     productName: 'OpenFilm Preview', bundleId: 'dev.openfilm.desktop.preview', studioPort: 4777,
     studioHome: join(homedir(), '.openfilm-preview'), library: null, sharedHome: join(homedir(), '.openfilm'),
+  },
+  typestudio: {
+    productName: 'TypeStudio', bundleId: 'dev.typestudio.desktop', studioPort: 4787,
+    studioHome: join(homedir(), '.typestudio'), library: join(homedir(), 'Movies', 'TypeStudio', 'Projects'), sharedHome: null,
   },
   dev: {
     productName: 'OpenFilm Dev', bundleId: 'dev.openfilm.desktop.dev', studioPort: 4757,
@@ -68,7 +73,7 @@ function builtFlavor() {
 }
 
 export function flavorName(env = process.env, isPackaged = packaged, built = isPackaged ? builtFlavor() : null) {
-  if (isPackaged) return built === 'preview' ? 'preview' : 'release';
+  if (isPackaged) return built === 'typestudio' ? 'typestudio' : built === 'preview' ? 'preview' : 'release';
   if (env.OPENFILM_DESKTOP_FLAVOR === 'dev') return 'dev';
   if (env.OPENFILM_DESKTOP_FLAVOR === 'bench' && env.OPENFILM_BENCH_DIR) return 'bench';
   return 'release';
