@@ -46,7 +46,9 @@ jobs:
     concurrency:
       group: typestudio-mac-package-${{ github.ref }}
       cancel-in-progress: false
-    runs-on: macos-latest
+    # Hosted arm64 runners repeatedly failed to acquire this job. Build the same arm64 target
+    # on the standard Intel Mac pool; the release script explicitly cross-compiles its helpers.
+    runs-on: macos-15-intel
     timeout-minutes: 45
     env:
       NODE_OPTIONS: --max-old-space-size=4096
@@ -59,8 +61,8 @@ jobs:
         with:
           node-version: '22'
           cache: pnpm
-      - name: Confirm Apple Silicon runner
-        run: test "$(uname -m)" = arm64
+      - name: Confirm macOS build host (Intel cross-build to arm64)
+        run: test "$(uname -s)" = Darwin && test "$(uname -m)" = x86_64
       - run: pnpm install --frozen-lockfile
       - name: Verify editor features
         run: node --experimental-strip-types --test plugins/film/src/lib/ready-looks.test.ts plugins/cut/src/lib/ready-text-motions.test.ts plugins/film/src/lib/text-look.test.ts plugins/cut/src/lib/pause-trim.test.ts plugins/film/src/lib/tvc-layouts.test.ts plugins/cut/src/lib/inspector-sections.test.ts plugins/cut/src/lib/highlight-candidates.test.ts plugins/cut/src/lib/highlight-montage.test.ts plugins/cut/src/lib/smart-caption-plan.test.ts plugins/cut/src/lib/smart-caption-split.test.ts plugins/cut/src/lib/ai-highlight-brief.test.ts plugins/cut/src/lib/montage-titles.test.ts
@@ -78,7 +80,14 @@ jobs:
           plist="$app/Contents/Info.plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" = 'dev.typestudio.desktop'
           executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")"
-          lipo -archs "$app/Contents/MacOS/$executable" | grep -w arm64
+          lipo -verify_arch arm64 "$app/Contents/MacOS/$executable"
+          # Inspect all executable Mach-O files and native addons; reject Intel-only files.
+          while IFS= read -r -d '' binary; do
+            case "$(file -b "$binary")" in
+              *Mach-O*) lipo -verify_arch arm64 "$binary" || { echo "Wrong architecture: $binary"; exit 1; } ;;
+            esac
+          done < <(find "$app/Contents" -type f \( -perm -111 -o -name '*.node' -o -name '*.dylib' \) -print0)
+          echo "Verified arm64 Mach-O executables and native addons. Runtime smoke test requires an Apple Silicon Mac."
       - uses: actions/upload-artifact@v4
         with:
           name: TypeStudio-Mac-arm64-preview
